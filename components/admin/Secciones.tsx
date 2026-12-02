@@ -167,6 +167,21 @@ function FilaAula({ a, alCambiar }: { a: AulaAdmin; alCambiar: () => void }) {
           <p className="text-sm text-tinta/70">
             {a.facultad} · {a.brazo} · {a.inscritos}/{a.capacidad} · inicio {a.fechaInicio} · {a.fase}
           </p>
+          <p className="mt-1 text-sm">
+            {a.promotores.length === 0 ? (
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 font-semibold">Sin promotor asignado</span>
+            ) : (
+              <>
+                <span className="font-semibold">{a.promotores.length === 1 ? 'Promotor:' : 'Promotores:'}</span>{' '}
+                {a.promotores.map((p, i) => (
+                  <span key={p.uid}>
+                    {i > 0 && ' · '}
+                    {p.nombre ?? 'Sin nombre'} <span className="font-mono">({p.codigo ?? '—'})</span>
+                  </span>
+                ))}
+              </>
+            )}
+          </p>
         </div>
         <div className="text-right">
           <p className="font-mono text-2xl font-extrabold tracking-widest">{a.codigoUnion}</p>

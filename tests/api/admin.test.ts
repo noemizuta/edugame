@@ -133,6 +133,12 @@ describe('promotor asignado por el admin ve su aula (criterio 13)', () => {
     expect((await llamar(postSesion, { token: p.token })).datos.siguientePaso).toBe('/panel');
     const r = await llamar(getAulasPanel, { token: p.token, metodo: 'GET' });
     expect(r.datos.aulas.map((x: { nombre: string }) => x.nombre)).toEqual(['Aula del promotor']);
+
+    // Decisión 17: en la lista del admin, cada aula muestra su promotor (nombre de Google y código G).
+    const codigoP = (await db().collection(COL.usuarios).doc(p.uid).get()).data()!.codigo as string;
+    const lista = (await llamar(getAulasAdmin, { token: admin, metodo: 'GET' })).datos.aulas as { nombre: string; promotores: unknown[] }[];
+    expect(lista.find((x) => x.nombre === 'Aula del promotor')!.promotores).toEqual([{ uid: p.uid, codigo: codigoP, nombre: 'Persona de prueba' }]);
+    expect(lista.find((x) => x.nombre === 'Otra aula')!.promotores).toEqual([]);
   });
 });
 

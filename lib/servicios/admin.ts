@@ -9,7 +9,7 @@ import type { Usuario } from '../api';
 import { ErrorApi } from '../errores';
 import { db } from '../firebase-admin';
 import { type Brazo, EQUIPOS, type Equipo, equipoConMenos, esFechaIso, generarCodigoAula } from '../juego';
-import { type AulaDoc, COL, type ConfigEstudioDoc, type UsuarioDoc } from '../modelo';
+import { type AulaDoc, COL, type ConfigEstudioDoc, type IdentidadDoc, type UsuarioDoc } from '../modelo';
 import { agregarEvento, nuevoEvento } from './eventos';
 import { resumenAula } from './panel';
 
@@ -20,8 +20,28 @@ const porDe = (u: Usuario) => u.codigo ?? u.uid;
 // ───────────────────────── PA1 Aulas ─────────────────────────
 
 export async function aulasAdmin(ahora: Date) {
-  const r = await db().collection(COL.aulas).orderBy('nombre').get();
-  return r.docs.map((d) => resumenAula({ ...(d.data() as AulaDoc), id: d.id }, ahora));
+  const f = db();
+  const [r, promotores] = await Promise.all([
+    f.collection(COL.aulas).orderBy('nombre').get(),
+    f.collection(COL.usuarios).where('rol', '==', 'promotor').get(),
+  ]);
+  // Decisión 17: el admin ve el promotor de cada aula (nombre de Google y código G).
+  const refsId = promotores.docs.map((p) => f.collection(COL.identidades).doc(p.id));
+  const ids = refsId.length ? await f.getAll(...refsId) : [];
+  const nombreDe = new Map(ids.map((s) => [s.id, (s.data() as IdentidadDoc | undefined)?.nombreGoogle ?? null]));
+  const porAula = new Map<string, { uid: string; codigo: string | null; nombre: string | null }[]>();
+  for (const p of promotores.docs) {
+    const u = p.data() as UsuarioDoc;
+    for (const aulaId of u.aulasPromotor ?? []) {
+      const lista = porAula.get(aulaId) ?? [];
+      lista.push({ uid: p.id, codigo: u.codigo ?? null, nombre: nombreDe.get(p.id) ?? null });
+      porAula.set(aulaId, lista);
+    }
+  }
+  return r.docs.map((d) => ({
+    ...resumenAula({ ...(d.data() as AulaDoc), id: d.id }, ahora),
+    promotores: porAula.get(d.id) ?? [],
+  }));
 }
 
 /** Reserva un código de unión único dentro de la transacción (lee antes de escribir). */

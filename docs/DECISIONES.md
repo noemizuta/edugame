@@ -139,6 +139,13 @@ Pedido por la administradora del estudio (por ejemplo, alguien que se unió al a
 - **Diferencia con «Marcar como retirado»** (solo admin): el retirado ya no puede usar la app; al quitado del aula solo se le saca del aula y puede volver a unirse con un código.
 - **Cuidado:** si después se une a un aula del **otro grupo**, lleva consigo el progreso que hizo en el primero. Si eso pasa, conviene que el admin lo revise o lo marque como retirado.
 
+## Decisión 17 · Código G del personal y promotor de cada aula (2026-12-01)
+Pedido por la administradora del estudio.
+
+- **El personal ve su propio código G.** `/api/sesion` devuelve `perfil.codigo` también para promotores y admins, y el panel lo muestra bajo el título («Tu código: G-XXXXX»).
+- **El admin ve quién es el promotor de cada aula.** `GET /api/admin/aulas` agrega `promotores: [{ uid, codigo, nombre }]` (nombre de la cuenta de Google, de `identidades`). En `/admin` → Aulas, cada aula muestra «Promotor: Nombre (G-XXXXX)», o «Sin promotor asignado».
+- La regla de anonimato (CLAUDE.md, regla 6) protege a los estudiantes; los nombres del personal solo los ve el admin.
+
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.
 - `m1-c10` menciona la «Misión Guardianes en Red», pero en `modulos.json` la misión se llama «Campaña del equipo» (`mision-campana`).
