@@ -35,6 +35,7 @@ export function PanelAulas({ titulo }: { titulo: string }) {
   const { salir, estado } = useSesion();
   const esAdmin = estado.fase === 'lista' && estado.sesion.rol === 'admin';
   const esPromotor = estado.fase === 'lista' && estado.sesion.rol === 'promotor';
+  const miCodigo = estado.fase === 'lista' ? estado.sesion.perfil.codigo : null;
   const { datos, error } = useDatos<{ aulas: AulaPanel[] }>('/api/panel/aulas');
   const [aulaId, setAulaId] = useState<string | null>(null);
 
@@ -74,6 +75,11 @@ export function PanelAulas({ titulo }: { titulo: string }) {
           Cerrar sesión
         </button>
       </div>
+      {miCodigo && (
+        <p className="mt-1 text-sm text-white/80">
+          Tu código: <strong className="font-mono text-base text-white">{miCodigo}</strong>
+        </p>
+      )}
       {error && (
         <div className="mt-4">
           <Aviso tono="rojo">{err(error)}</Aviso>

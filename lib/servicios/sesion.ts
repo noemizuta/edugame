@@ -40,7 +40,7 @@ const MAX_INTENTOS_CODIGO = 10;
 
 export interface PerfilSesion {
   rol: UsuarioDoc['rol'];
-  /** Solo para estudiantes. */
+  /** Código anónimo G-XXXXX (también para el personal, que lo ve en su panel). */
   codigo: string | null;
   avatar: string | null;
   brazo: UsuarioDoc['brazo'];
@@ -56,10 +56,9 @@ export interface RespuestaSesion {
 }
 
 export function perfilDe(u: UsuarioDoc, aulaId: string | null, aula: AulaDoc | null): PerfilSesion {
-  const estudiante = u.rol === 'estudiante';
   return {
     rol: u.rol,
-    codigo: estudiante ? u.codigo : null,
+    codigo: u.codigo ?? null,
     avatar: u.avatar,
     brazo: u.brazo,
     equipo: u.equipo,

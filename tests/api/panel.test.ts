@@ -63,6 +63,10 @@ describe('permisos del panel (criterio 12)', () => {
   it('el promotor solo ve y opera sus aulas; el admin, todas', async () => {
     const p1 = await cuenta('promotor', ['exp']);
     const adm = await cuenta('admin');
+    // El personal también recibe su propio código G para verlo en el panel.
+    const sesionP = await llamar(postSesion, { token: p1.token });
+    expect(sesionP.datos).toMatchObject({ rol: 'promotor', siguientePaso: '/panel' });
+    expect(sesionP.datos.perfil.codigo).toMatch(/^G-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}$/);
     expect((await GET(getAulasPanel, p1.token)).datos.aulas.map((a: { id: string }) => a.id)).toEqual(['exp']);
     expect((await GET(getParticipantes, p1.token, { params: { aulaId: 'ctl' } })).status).toBe(403);
     expect((await GET(getParticipantes, p1.token, { params: { aulaId: 'exp' } })).status).toBe(200);
