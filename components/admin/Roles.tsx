@@ -8,11 +8,10 @@ import type { FilaUsuario } from '@/lib/servicios/personal';
 
 const NOMBRE_ROL: Record<Rol, string> = {
   admin: 'Administrador',
-  investigador: 'Investigador',
   promotor: 'Promotor',
   estudiante: 'Estudiante',
 };
-const ROLES: Rol[] = ['estudiante', 'promotor', 'investigador', 'admin'];
+const ROLES: Rol[] = ['estudiante', 'promotor', 'admin'];
 
 interface AulaResumen {
   id: string;
@@ -64,7 +63,7 @@ export function PanelRoles() {
   );
 }
 
-const ORDEN_ROL: Record<Rol, number> = { admin: 0, investigador: 1, promotor: 2, estudiante: 3 };
+const ORDEN_ROL: Record<Rol, number> = { admin: 0, promotor: 1, estudiante: 2 };
 const etiqueta = (u: FilaUsuario) => u.email ?? u.codigo ?? '';
 const ordenar = (xs: FilaUsuario[]) =>
   xs.slice().sort((a, b) => ORDEN_ROL[a.rol] - ORDEN_ROL[b.rol] || etiqueta(a).localeCompare(etiqueta(b)));
@@ -186,7 +185,6 @@ function Poblacion({
 
 const PLURAL: Record<Rol, [string, string]> = {
   admin: ['administrador', 'administradores'],
-  investigador: ['investigador', 'investigadores'],
   promotor: ['promotor', 'promotores'],
   estudiante: ['estudiante', 'estudiantes'],
 };
@@ -276,6 +274,9 @@ function FilaRol({ usuario, aulas, alGuardar }: { usuario: FilaUsuario; aulas: A
   const pendiente = rol !== usuario.rol || (rol === 'promotor' && !mismasAulas);
   const saleDelAula = usuario.rol === 'estudiante' && rol !== 'estudiante' && usuario.aula;
   const nombreAula = (id: string) => aulas.find((a) => a.id === id)?.nombre ?? id;
+  // Un promotor tiene aulas de un solo grupo (decisión 8): al elegir una, se bloquean las del otro.
+  const grupoElegido = aulas.find((a) => aulasElegidas.includes(a.id))?.brazo ?? null;
+  const gruposMezclados = new Set(aulas.filter((a) => aulasElegidas.includes(a.id)).map((a) => a.brazo)).size > 1;
 
   async function guardar() {
     setGuardando(true);
@@ -326,20 +327,31 @@ function FilaRol({ usuario, aulas, alGuardar }: { usuario: FilaUsuario; aulas: A
       {rol === 'promotor' && (
         <fieldset className="mt-2">
           <legend className="text-sm font-semibold">Aulas del promotor</legend>
+          <p className="text-xs text-tinta/70">Todas de un mismo grupo: experimental o control, nunca los dos.</p>
           {aulas.length === 0 && <p className="text-sm text-tinta/70">Todavía no hay aulas.</p>}
           <div className="flex flex-wrap gap-x-4">
-            {aulas.map((a) => (
-              <label key={a.id} className="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-5 accent-rosa"
-                  checked={aulasElegidas.includes(a.id)}
-                  onChange={(e) => setAulasElegidas((xs) => (e.target.checked ? [...xs, a.id] : xs.filter((x) => x !== a.id)))}
-                />
-                {a.nombre}
-              </label>
-            ))}
+            {aulas.map((a) => {
+              const elegida = aulasElegidas.includes(a.id);
+              const bloqueada = !elegida && grupoElegido !== null && a.brazo !== grupoElegido;
+              return (
+                <label key={a.id} className={`flex min-h-11 items-center gap-2 text-sm ${bloqueada ? 'text-tinta/40' : ''}`}>
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-rosa"
+                    checked={elegida}
+                    disabled={bloqueada}
+                    onChange={(e) => setAulasElegidas((xs) => (e.target.checked ? [...xs, a.id] : xs.filter((x) => x !== a.id)))}
+                  />
+                  {a.nombre} · {a.brazo === 'experimental' ? 'Experimental' : 'Control'}
+                </label>
+              );
+            })}
           </div>
+          {gruposMezclados && (
+            <div className="mt-2">
+              <Aviso tono="ambar">Tiene aulas de los dos grupos. Deja solo las de un grupo para poder guardar.</Aviso>
+            </div>
+          )}
         </fieldset>
       )}
 
@@ -350,7 +362,7 @@ function FilaRol({ usuario, aulas, alGuardar }: { usuario: FilaUsuario; aulas: A
             {saleDelAula && <> Saldrá del aula «{usuario.aula!.nombre}» y su progreso no contará en el estudio.</>}
           </p>
           <div className="mt-2 flex gap-2">
-            <Boton variante="rosa" className="!py-2" disabled={guardando} onClick={guardar}>
+            <Boton variante="rosa" className="!py-2" disabled={guardando || (rol === 'promotor' && gruposMezclados)} onClick={guardar}>
               {guardando ? 'Guardando…' : 'Sí, cambiar'}
             </Boton>
             <Boton

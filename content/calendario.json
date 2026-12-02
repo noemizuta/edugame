@@ -1,15 +1,57 @@
 {
-  "_nota": "Calendario del estudio (decisión 7 de docs/DECISIONES.md): el estudio dura 1 semana y se cuenta por DÍAS desde aula.fechaInicio (día 1, fecha de Lima). Todo el contenido se abre el día 1; 'aperturas' indica las actividades que se abren otro día. Este archivo también ajusta los textos y las reglas de config-juego.json que dependían de las semanas, sin tocar los archivos originales del kit. El equipo de investigación puede cambiar estos valores.",
+  "_nota": "Calendario del estudio (decisión 7 de docs/DECISIONES.md): el estudio dura 1 semana y se cuenta por DÍAS desde aula.fechaInicio (día 1, fecha de Lima). Todo el contenido se abre el día 1; 'aperturas' indica las actividades que se abren otro día. Este archivo también ajusta los textos y las reglas de config-juego.json que dependían de las semanas, sin tocar los archivos originales del kit. 'actividades' oculta actividades del kit o cambia su título (decisión 10: queda un solo encuentro en vivo, el de Una Salud; decisión 11: se oculta la Campaña del equipo). 'misiones' agrega misiones de campo que no están en el kit (decisión 11: Detector de mitos).'seguimiento' agrega evaluaciones que no están en el kit y que se abren después de la semana (decisión 9: O4, solo prácticas, 30 días después de O3; para 90 días, cambia 'dia' a 97 y ajusta las fases). El equipo de investigación puede cambiar estos valores.",
   "duracionDias": 7,
   "aperturas": {
     "eval-o2": 7,
     "eval-sat": 7,
     "eval-o3": 7
   },
+  "actividades": {
+    "enc-1": { "ocultar": true },
+    "enc-3": { "ocultar": true },
+    "enc-2": { "titulo": "Encuentro en vivo · Consejo de Guardianes: Una Salud" },
+    "mision-campana": { "ocultar": true }
+  },
+  "misiones": [
+    {
+      "id": "mision-detector",
+      "modulo": "misiones",
+      "tipo": "mision",
+      "xp": 50,
+      "titulo": "Detector de mitos",
+      "instrucciones": "Encuentra un mensaje sobre antibióticos que hayas visto o escuchado esta semana. Decide si es un mito o si es correcto, y explica por qué con lo que aprendiste o con una fuente de la OMS o el MINSA. No incluyas nombres, fotos ni capturas de personas, y no respondas en la publicación: solo regístralo aquí.",
+      "campos": [
+        {
+          "id": "donde",
+          "etiqueta": "¿Dónde lo encontraste?",
+          "tipo": "select",
+          "opciones": ["Grupo de WhatsApp", "TikTok o Instagram", "Facebook", "Lo escuché de alguien", "En una botica", "Otro"]
+        },
+        { "id": "mensaje", "etiqueta": "¿Qué decía el mensaje? (sin nombres)", "tipo": "textarea" },
+        {
+          "id": "veredicto",
+          "etiqueta": "¿Es un mito o es correcto?",
+          "tipo": "select",
+          "opciones": ["Es un mito", "Es correcto", "Es correcto en parte"]
+        },
+        { "id": "explicacion", "etiqueta": "Tu explicación y la fuente", "tipo": "textarea" }
+      ]
+    }
+  ],
+  "seguimiento": [
+    {
+      "id": "eval-o4",
+      "modulo": "evaluaciones",
+      "titulo": "Cuestionario de seguimiento (O4)",
+      "enlaceConfig": "estudio.enlaces.o4",
+      "dia": 37
+    }
+  ],
   "fases": [
     { "desde": -9999, "hasta": 0, "texto": "Antes del inicio" },
     { "desde": 1, "hasta": 7, "texto": "Día {n} de 7" },
-    { "desde": 8, "hasta": 9999, "texto": "Estudio finalizado" }
+    { "desde": 8, "hasta": 36, "texto": "Semana del estudio terminada" },
+    { "desde": 37, "hasta": 9999, "texto": "Seguimiento (O4)" }
   ],
   "semaforo": { "verdeHastaDias": 1, "amarilloHastaDias": 3 },
   "textos": {
@@ -26,9 +68,15 @@
     },
     "caso": {
       "descripcion": "La historia del brote, capítulo a capítulo."
+    },
+    "encuentros": {
+      "titulo": "Encuentro en vivo",
+      "descripcion": "Un encuentro virtual de 45 min. Ingresa el código que da tu promotor."
     }
   },
   "insignias": {
+    "fleming": { "como": "Asiste al encuentro en vivo", "regla": "enc-2 completada" },
+    "voz": { "icono": "🔍", "nombre": "Detector de mitos", "como": "Misión «Detector de mitos» validada", "regla": "mision-detector completada" },
     "racha4": { "nombre": "Racha 3", "como": "3 días seguidos con reto", "regla": "racha >= 3" },
     "racha8": { "nombre": "Racha 5", "como": "5 días seguidos con reto", "regla": "racha >= 5" },
     "racha12": { "nombre": "Racha 7", "como": "Los 7 días con reto", "regla": "racha >= 7" }

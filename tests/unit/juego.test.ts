@@ -5,6 +5,7 @@ import {
   type ModuloMin,
   ROLES,
   esPersonal,
+  rolDe,
   barajar,
   diasEntre,
   enlaceConCodigo,
@@ -103,7 +104,9 @@ describe('día del estudio (decisión 7)', () => {
     expect(textoFase(0, calendario.fases)).toBe('Antes del inicio');
     expect(textoFase(1, calendario.fases)).toBe('Día 1 de 7');
     expect(textoFase(7, calendario.fases)).toBe('Día 7 de 7');
-    expect(textoFase(8, calendario.fases)).toBe('Estudio finalizado');
+    expect(textoFase(8, calendario.fases)).toBe('Semana del estudio terminada');
+    expect(textoFase(36, calendario.fases)).toBe('Semana del estudio terminada');
+    expect(textoFase(37, calendario.fases)).toBe('Seguimiento (O4)');
   });
 });
 
@@ -244,7 +247,6 @@ describe('ranking por equipos', () => {
       p('E1', 900, { retirado: true }),
       p('E2', 500, { brazo: 'control' }),
       p('E3', 500, { rol: 'promotor' }),
-      p('E4', 500, { rol: 'investigador' }),
       p('E5', 500, { rol: 'admin' }),
       p(null, 999),
     ]);
@@ -264,10 +266,17 @@ describe('ranking por equipos', () => {
 
 describe('roles', () => {
   it('solo el estudiante no es personal', () => {
+    expect(ROLES).toEqual(['estudiante', 'promotor', 'admin']);
     expect(ROLES.filter((r) => !esPersonal(r))).toEqual(['estudiante']);
-    expect(esPersonal('investigador')).toBe(true);
     expect(esPersonal('admin')).toBe(true);
     expect(esPersonal('promotor')).toBe(true);
+  });
+
+  it('un rol que ya no existe (el antiguo investigador) se lee como estudiante', () => {
+    expect(rolDe('investigador')).toBe('estudiante');
+    expect(rolDe(undefined)).toBe('estudiante');
+    expect(rolDe('promotor')).toBe('promotor');
+    expect(rolDe('admin')).toBe('admin');
   });
 });
 

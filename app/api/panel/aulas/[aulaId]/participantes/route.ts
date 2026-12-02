@@ -3,6 +3,6 @@ import { participantesAula } from '@/lib/servicios/panel';
 
 /** Código, equipo, XP, días activos, último acceso y semáforo. */
 export const GET = ruta<undefined, undefined, { aulaId: string }>(
-  { roles: ['promotor', 'admin', 'investigador'] },
+  { roles: ['promotor', 'admin'] },
   async ({ usuario, params, ahora }) => participantesAula(usuario, params.aulaId, ahora),
 );

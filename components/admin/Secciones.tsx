@@ -354,6 +354,7 @@ const ETIQUETAS: Record<string, string> = {
   o2: 'Cuestionario intermedio (O2)',
   satisfaccion: 'Encuesta de satisfacción',
   o3: 'Cuestionario final (O3)',
+  o4: 'Cuestionario de seguimiento (O4, prácticas)',
   servicioMedico: 'Servicio médico (página o contacto)',
 };
 

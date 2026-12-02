@@ -16,14 +16,14 @@ import { contextoVistaPrevia } from '@/lib/servicios/vista-previa';
 /**
  * PA6 · Vista previa: espejo de la API del participante (`/api/vista-previa/yo`,
  * `/api/vista-previa/actividades/{id}/responder`…) con un perfil ficticio
- * (?brazo=&dia=) y SIN escritura. Solo para el admin y el investigador.
+ * (?brazo=&dia=) y SIN escritura. Solo para el admin.
  */
 const Consulta = z.object({
   brazo: z.enum(['experimental', 'control']),
   dia: z.coerce.number().int().min(-30).max(60),
 });
 type Params = { ruta: string[] };
-const roles = ['admin', 'investigador'] as const;
+const roles = ['admin'] as const;
 
 const Respuesta = z.object({
   pregunta: z.string().max(40).optional(),

@@ -1,5 +1,4 @@
 'use client';
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { PanelRoles } from '@/components/admin/Roles';
 import { Aulas, Configuracion, Exportar, Participantes, VistaPreviaLanzador } from '@/components/admin/Secciones';
@@ -39,14 +38,9 @@ function PanelAdmin() {
     <Contenedor className="max-w-4xl">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold">Administración</h1>
-        <div className="flex items-center gap-4">
-          <Link href="/seguimiento" className="min-h-11 content-center text-sm text-cian underline">
-            Seguimiento (vista del investigador)
-          </Link>
-          <button type="button" className="min-h-11 text-sm text-cian underline" onClick={() => void salir()}>
-            Cerrar sesión
-          </button>
-        </div>
+        <button type="button" className="min-h-11 text-sm text-cian underline" onClick={() => void salir()}>
+          Cerrar sesión
+        </button>
       </div>
       <div role="tablist" aria-label="Secciones del administrador" className="mt-4 flex gap-1 overflow-x-auto">
         {PESTANAS.map((p) => (

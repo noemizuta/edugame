@@ -11,13 +11,12 @@ Sitio web educativo gamificado para el estudio de la **Universidad Nacional del 
 | Rol | Qué hace | Pantalla |
 |---|---|---|
 | **Estudiante** | Rol por defecto de toda cuenta nueva. Acepta el consentimiento, se une a su aula con un código de 6 caracteres y hace las actividades | `/inicio` |
-| **Promotor** | Gestiona sus aulas: semáforo, equipos, evidencias, encuentros, grupo del aula y CSV | `/panel` |
-| **Investigador** | Ve el progreso de todas las aulas y descarga los CSV, sin editar nada | `/seguimiento` |
-| **Admin** | La **primera cuenta que ingresa** al sitio. Crea aulas, asigna roles, mueve o retira participantes, configura los enlaces, abre la vista previa y exporta | `/admin` |
+| **Promotor** | Gestiona sus aulas, todas de un mismo grupo (experimental o control, nunca los dos): semáforo, equipos, evidencias, encuentros, grupo del aula y CSV | `/panel` |
+| **Admin** | La **primera cuenta que ingresa** al sitio. Crea aulas, asigna roles, mueve o retira participantes, configura los enlaces, abre la vista previa, opera cualquier aula y exporta | `/admin` |
 
 - Cada **aula** pertenece a un grupo del estudio: **experimental** (con juego: XP, rangos, racha, insignias, ranking por equipos) o **control** (el mismo contenido, sin ningún elemento de juego).
-- El estudio dura **1 semana**: la fecha de inicio del aula es el **día 1**. Todo el contenido se abre ese día, salvo O2, la encuesta de satisfacción y O3, que se abren el **día 7**. Esto se ajusta en [`content/calendario.json`](content/calendario.json).
-- Los cuestionarios O1–O3 son formularios externos (Google Forms). La app solo registra «Ya lo respondí» y, en el formulario, el estudiante escribe su **código anónimo** `G-XXXXX`.
+- El estudio dura **1 semana**: la fecha de inicio del aula es el **día 1**. Todo el contenido se abre ese día, salvo O2, la encuesta de satisfacción y O3, que se abren el **día 7**, y el seguimiento **O4** (solo prácticas), que se abre el **día 37**, 30 días después de O3. Esto se ajusta en [`content/calendario.json`](content/calendario.json).
+- Los cuestionarios O1–O4 son formularios externos (Google Forms). La app solo registra «Ya lo respondí» y, en el formulario, el estudiante escribe su **código anónimo** `G-XXXXX`.
 - Fuera de la colección `identidades` no se guardan correos ni nombres; en los CSV solo aparece el código anónimo.
 
 ## Desarrollo local
@@ -42,10 +41,10 @@ Requisitos: Node 20.9 o superior y Java 21 (para los emuladores de Firebase).
    npm run dev
    ```
 6. Abre http://localhost:3000 y toca **Entrar con Google**. Con los emuladores no se usa Google de verdad: aparece una ventana con las cuentas del seed, listas para elegir:
-   - `admin@example.com`, `investigador@example.com`, `promotor1@example.com` y `promotor2@example.com`;
+   - `admin@example.com`, `promotor1@example.com` (aula experimental) y `promotor2@example.com` (aula control);
    - `participante1…5@example.com` (aula experimental `EXPE26`) y `participante6…8@example.com` (aula control `CTRL26`).
 
-   Las aulas del seed empezaron hace 5 días (hoy es el día 6). Con **Add new account** creas una cuenta nueva, que entra como estudiante. El encuentro 1 acepta el código de asistencia `FLEMING6`.
+   Las aulas del seed empezaron hace 5 días (hoy es el día 6). Con **Add new account** creas una cuenta nueva, que entra como estudiante. El encuentro en vivo (el único que queda, decisión 10) acepta el código de asistencia `FLEMING6`.
 
 ## Pruebas
 
@@ -105,10 +104,10 @@ En https://console.firebase.google.com, proyecto **edugame-ram**:
 ## Primeros pasos con el sitio publicado
 
 1. **Entra tú primero** con tu cuenta de Google: la primera cuenta queda como **admin**. Hazlo antes de compartir el enlace.
-2. En **/admin → Configuración**, pega los enlaces de O1, O2, satisfacción y O3. Para prellenar el código, usa el enlace prellenado de Google Forms con `{codigo}`.
+2. En **/admin → Configuración**, pega los enlaces de O1, O2, satisfacción, O3 y O4. Para prellenar el código, usa el enlace prellenado de Google Forms con `{codigo}`.
 3. En **/admin → Aulas**, crea las aulas: nombre, facultad, grupo (experimental o control), fecha de inicio (día 1) y capacidad. Para probar, marca «Aula de prueba».
-4. El personal (promotores e investigadores) entra con Google y queda como estudiante. En **Usuarios y roles**, búscalo por su correo (o su código G-XXXXX), cámbiale el rol y, si es promotor, elige sus aulas. **Mostrar población** lista a todos por aula con su rol, pero lee un registro por usuario: úsalo solo cuando lo necesites.
-5. Cada promotor entra a **/panel**, imprime el **afiche** de su aula (con QR) o comparte el código, define los códigos de asistencia de los encuentros y el enlace del grupo del aula.
+4. Los promotores entran con Google y quedan como estudiantes. En **Usuarios y roles**, búscalo por su correo (o su código G-XXXXX), cámbiale el rol y elige sus aulas, todas del mismo grupo. **Mostrar población** lista a todos por aula con su rol, pero lee un registro por usuario: úsalo solo cuando lo necesites.
+5. Cada promotor entra a **/panel**, imprime el **afiche** de su aula (con QR) o comparte el código, define el código de asistencia del encuentro en vivo y el enlace del grupo del aula.
 6. Los estudiantes abren el enlace en **Chrome o Safari** (no en el navegador de WhatsApp), entran con Google, aceptan el consentimiento y escriben el código del aula.
 7. Para revisar lo que ve cada grupo sin crear cuentas: **/admin → Vista previa** (no guarda nada).
 
@@ -119,7 +118,7 @@ Firebase Auth y Firestore deberían alcanzar en el plan gratuito Spark para unos
 ## Estructura
 
 ```
-app/            pantallas (participante, /panel, /seguimiento, /admin, /vista-previa) y api/**/route.ts
+app/            pantallas (participante, /panel, /admin, /vista-previa) y api/**/route.ts
 components/     interfaz (actividades, panel, admin, sesión)
 lib/            juego.ts (reglas puras), contenido.ts (carga y validación), servicios/ (lógica con Firestore)
 content/        contenidos del kit (sin cambios) y calendario.json (decisión 7)

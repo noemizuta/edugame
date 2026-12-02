@@ -25,12 +25,12 @@ export function useMarco(): ValorMarco {
 export function MarcoParticipante({ children }: { children: React.ReactNode }) {
   const vp = vistaPrevia();
   if (vp) {
-    // Vista previa (PA6): solo para el personal que la abre; perfil ficticio, sin guardar nada.
+    // Vista previa (PA6): solo para el admin; perfil ficticio, sin guardar nada.
     return (
-      <Pantalla pasos={['/admin', '/seguimiento']}>
-        {(real) => (
+      <Pantalla pasos={['/admin']}>
+        {() => (
           <>
-            <AvisoVistaPrevia brazo={vp.brazo} dia={vp.dia} volver={real.rol === 'admin' ? '/admin#vista-previa' : '/seguimiento'} />
+            <AvisoVistaPrevia brazo={vp.brazo} dia={vp.dia} volver="/admin#vista-previa" />
             <Interior sesion={sesionFicticia(vp.brazo)}>{children}</Interior>
           </>
         )}

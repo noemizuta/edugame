@@ -110,7 +110,7 @@ describe('apertura en 1 semana (decisión 7, criterio 5)', () => {
 
   it('pedir una actividad cerrada por URL devuelve 403', async () => {
     const e = await estudianteEn('EXPE26');
-    for (const id of ['eval-o2', 'eval-sat', 'eval-o3']) {
+    for (const id of ['eval-o2', 'eval-sat', 'eval-o3', 'eval-o4']) {
       const r = await get(getActividad, e.token, id);
       expect(r.status, id).toBe(403);
       expect(r.datos.error).toBe('actividad_cerrada');
@@ -302,22 +302,39 @@ describe('lecturas, podcast y evaluaciones', () => {
     expect((await completar(e.token, 'eval-o1')).datos.xpOtorgado).toBe(10);
     expect((await completar(e.token, 'eval-o2')).datos.error).toBe('actividad_cerrada'); // O2 abre el día 7
   });
+
+  it('O4 (decisión 9) sigue cerrado el día 36 y se abre el día 37 en los dos brazos', async () => {
+    await db().collection(COL.config).doc('estudio').set({
+      enlaces: { o1: null, o2: null, satisfaccion: null, o3: null, o4: 'https://forms.example/o4?entry.1={codigo}', servicioMedico: null },
+    });
+    for (const [aulaId, codigo] of [['exp', 'EXPE26'], ['ctl', 'CTRL26']] as const) {
+      const e = await estudianteEn(codigo);
+      await db().collection(COL.aulas).doc(aulaId).update({ fechaInicio: fechaInicioDia(36) });
+      expect((await yo(e.token)).fase).toBe('Semana del estudio terminada');
+      expect((await get(getActividad, e.token, 'eval-o4')).status, aulaId).toBe(403);
+      await db().collection(COL.aulas).doc(aulaId).update({ fechaInicio: fechaInicioDia(37) });
+      expect((await yo(e.token)).fase).toBe('Seguimiento (O4)');
+      const v = (await get(getActividad, e.token, 'eval-o4')).datos.actividad;
+      expect(v.enlace).toBe(`https://forms.example/o4?entry.1=${v.codigo}`);
+      expect((await completar(e.token, 'eval-o4')).datos.completada, aulaId).toBe(true);
+    }
+  });
 });
 
 describe('encuentro (criterio 11)', () => {
   it('falla con «otro», acierta con «FLEMING6 » y suma +20 una sola vez', async () => {
-    await db().collection(COL.aulas).doc('exp').collection(COL.encuentros).doc('enc-1').set({
+    await db().collection(COL.aulas).doc('exp').collection(COL.encuentros).doc('enc-2').set({
       enlace: 'https://meet.example/x',
       codigoHash: hashCodigoAsistencia('fleming6'),
       actualizadoPor: 'prueba',
       actualizado: new Date(),
     });
     const e = await estudianteEn('EXPE26');
-    const mal = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: 'otro' } });
+    const mal = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-2' }, cuerpo: { codigo: 'otro' } });
     expect(mal.datos.error).toBe('codigo_asistencia_incorrecto');
-    const bien = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: 'FLEMING6 ' } });
+    const bien = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-2' }, cuerpo: { codigo: 'FLEMING6 ' } });
     expect(bien.datos).toMatchObject({ completada: true, xpOtorgado: 20 });
-    const otra = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: 'FLEMING6' } });
+    const otra = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-2' }, cuerpo: { codigo: 'FLEMING6' } });
     expect(otra.datos.xpOtorgado).toBe(0);
     expect(await xpDe(e.uid)).toBe(20);
     const ins = (await yo(e.token)).juego.insignias;
@@ -325,15 +342,15 @@ describe('encuentro (criterio 11)', () => {
   });
 
   it('bloquea tras 10 códigos incorrectos en una hora', async () => {
-    await db().collection(COL.aulas).doc('exp').collection(COL.encuentros).doc('enc-1').set({
+    await db().collection(COL.aulas).doc('exp').collection(COL.encuentros).doc('enc-2').set({
       enlace: null,
       codigoHash: hashCodigoAsistencia('fleming6'),
       actualizadoPor: 'prueba',
       actualizado: new Date(),
     });
     const e = await estudianteEn('EXPE26');
-    for (let i = 0; i < 10; i++) await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: `x${i}` } });
-    const r = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: 'fleming6' } });
+    for (let i = 0; i < 10; i++) await llamar(postAsistencia, { token: e.token, params: { id: 'enc-2' }, cuerpo: { codigo: `x${i}` } });
+    const r = await llamar(postAsistencia, { token: e.token, params: { id: 'enc-2' }, cuerpo: { codigo: 'fleming6' } });
     expect(r.datos.error).toBe('demasiados_intentos');
   });
 });
@@ -403,9 +420,9 @@ describe('módulos y eventos', () => {
     expect(r.datos.siguientePaso).toBe('/consentimiento');
   });
 
-  it('el investigador (y el resto del personal) no puede resolver actividades', async () => {
+  it('el personal no puede resolver actividades', async () => {
     const e = await estudianteEn('EXPE26');
-    await db().collection(COL.usuarios).doc(e.uid).update({ rol: 'investigador', aulaId: null, brazo: null, equipo: null });
+    await db().collection(COL.usuarios).doc(e.uid).update({ rol: 'promotor', aulaId: null, brazo: null, equipo: null });
     for (const r of [
       await llamar(getYo, { token: e.token, metodo: 'GET' }),
       await responder(e.token, 'caso-botica-1', { opcion: 0 }),

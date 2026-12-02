@@ -30,8 +30,8 @@ function leyenda(c: 'verde' | 'amarillo' | 'rojo', u: { verdeHastaDias: number; 
 
 const err = (e: unknown) => (e instanceof ErrorCliente ? mensajeError(e.codigo, e.datos) : mensajeError(''));
 
-/** Panel del promotor (PP1–PP5). Con `soloLectura`, el seguimiento del investigador. */
-export function PanelAulas({ titulo, soloLectura = false }: { titulo: string; soloLectura?: boolean }) {
+/** Panel del promotor (PP1–PP5). El admin lo usa para operar cualquier aula. */
+export function PanelAulas({ titulo }: { titulo: string }) {
   const { salir, estado } = useSesion();
   const esAdmin = estado.fase === 'lista' && estado.sesion.rol === 'admin';
   const esPromotor = estado.fase === 'lista' && estado.sesion.rol === 'promotor';
@@ -104,15 +104,15 @@ export function PanelAulas({ titulo, soloLectura = false }: { titulo: string; so
           </select>
         </div>
       )}
-      {aula && <Pestanas key={aula.id} aula={aula} soloLectura={soloLectura} propia={esPromotor} />}
+      {aula && <Pestanas key={aula.id} aula={aula} propia={esPromotor} />}
     </Contenedor>
   );
 }
 
 type Pestana = 'aula' | 'equipos' | 'evidencias' | 'encuentros' | 'exportar';
 
-/** `propia`: el promotor ve «Mi aula»; el admin y el investigador, «Aula». */
-function Pestanas({ aula, soloLectura, propia }: { aula: AulaPanel; soloLectura: boolean; propia: boolean }) {
+/** `propia`: el promotor ve «Mi aula»; el admin, «Aula». */
+function Pestanas({ aula, propia }: { aula: AulaPanel; propia: boolean }) {
   const exp = aula.brazo === 'experimental';
   const pestanas: { id: Pestana; texto: string }[] = [
     { id: 'aula', texto: propia ? 'Mi aula' : 'Aula' },
@@ -142,9 +142,9 @@ function Pestanas({ aula, soloLectura, propia }: { aula: AulaPanel; soloLectura:
       </div>
       <div role="tabpanel" id={`panel-${actual}`} aria-labelledby={`tab-${actual}`}>
         {actual === 'aula' && <MiAula aula={aula} />}
-        {actual === 'equipos' && <Equipos aula={aula} soloLectura={soloLectura} />}
-        {actual === 'evidencias' && <Evidencias aula={aula} soloLectura={soloLectura} />}
-        {actual === 'encuentros' && <Encuentros aula={aula} soloLectura={soloLectura} />}
+        {actual === 'equipos' && <Equipos aula={aula} />}
+        {actual === 'evidencias' && <Evidencias aula={aula} />}
+        {actual === 'encuentros' && <Encuentros aula={aula} />}
         {actual === 'exportar' && <Exportar aula={aula} />}
       </div>
     </>
@@ -284,7 +284,7 @@ function MiAula({ aula }: { aula: AulaPanel }) {
 
 // ───────────────────────── PP2 Equipos ─────────────────────────
 
-function Equipos({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boolean }) {
+function Equipos({ aula }: { aula: AulaPanel }) {
   const { datos, error, setDatos } = useDatos<DatosParticipantes>(`/api/panel/aulas/${aula.id}/participantes`);
   const [mensaje, setMensaje] = useState<{ tono: 'rojo' | 'verde'; texto: string } | null>(null);
   const activos = datos?.participantes.filter((p) => !p.retirado) ?? [];
@@ -335,28 +335,22 @@ function Equipos({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boolean 
         {activos.map((p) => (
           <li key={p.uid} className="flex min-h-12 items-center justify-between gap-3 py-1">
             <span className="font-mono">{p.codigo}</span>
-            {soloLectura ? (
-              <span>{p.equipo ?? '—'}</span>
-            ) : (
-              <>
-                <label className="sr-only" htmlFor={`eq-${p.uid}`}>
-                  Equipo de {p.codigo}
-                </label>
-                <select
-                  id={`eq-${p.uid}`}
-                  value={p.equipo ?? ''}
-                  onChange={(e) => void cambiar(p, e.target.value as Equipo)}
-                  className="min-h-11 rounded-xl border-2 border-tinta/20 px-3"
-                >
-                  {!p.equipo && <option value="">—</option>}
-                  {EQUIPOS.map((e) => (
-                    <option key={e} value={e}>
-                      {e}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
+            <label className="sr-only" htmlFor={`eq-${p.uid}`}>
+              Equipo de {p.codigo}
+            </label>
+            <select
+              id={`eq-${p.uid}`}
+              value={p.equipo ?? ''}
+              onChange={(e) => void cambiar(p, e.target.value as Equipo)}
+              className="min-h-11 rounded-xl border-2 border-tinta/20 px-3"
+            >
+              {!p.equipo && <option value="">—</option>}
+              {EQUIPOS.map((e) => (
+                <option key={e} value={e}>
+                  {e}
+                </option>
+              ))}
+            </select>
           </li>
         ))}
       </ul>
@@ -366,7 +360,7 @@ function Equipos({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boolean 
 
 // ───────────────────────── PP3 Evidencias ─────────────────────────
 
-function Evidencias({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boolean }) {
+function Evidencias({ aula }: { aula: AulaPanel }) {
   const { datos, error, setDatos } = useDatos<{ evidencias: Evidencia[] }>(`/api/panel/evidencias?aulaId=${aula.id}`);
   return (
     <Tarjeta className="rounded-tl-none">
@@ -378,7 +372,6 @@ function Evidencias({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boole
           <TarjetaEvidencia
             key={ev.id}
             ev={ev}
-            soloLectura={soloLectura}
             alRevisar={() => setDatos((d) => d && { evidencias: d.evidencias.filter((x) => x.id !== ev.id) })}
           />
         ))}
@@ -387,7 +380,7 @@ function Evidencias({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boole
   );
 }
 
-function TarjetaEvidencia({ ev, soloLectura, alRevisar }: { ev: Evidencia; soloLectura: boolean; alRevisar: () => void }) {
+function TarjetaEvidencia({ ev, alRevisar }: { ev: Evidencia; alRevisar: () => void }) {
   const [comentario, setComentario] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -418,46 +411,42 @@ function TarjetaEvidencia({ ev, soloLectura, alRevisar }: { ev: Evidencia; soloL
           </div>
         ))}
       </dl>
-      {!soloLectura && (
-        <>
-          <label htmlFor={`com-${ev.id}`} className="mt-3 block text-sm font-semibold">
-            Comentario (obligatorio para devolver)
-          </label>
-          <textarea
-            id={`com-${ev.id}`}
-            value={comentario}
-            onChange={(e) => setComentario(e.target.value)}
-            rows={2}
-            maxLength={800}
-            className="mt-1 w-full rounded-xl border-2 border-tinta/20 px-3 py-2"
-          />
-          {error && (
-            <div className="mt-2">
-              <Aviso tono="rojo">{error}</Aviso>
-            </div>
-          )}
-          <div className="mt-3 flex gap-2">
-            <Boton variante="amarillo" disabled={ocupado} onClick={() => void revisar('aprobar')}>
-              Aprobar · +{ev.xp} XP
-            </Boton>
-            <Boton
-              variante="claro"
-              className="!border-tinta/30 !text-tinta"
-              disabled={ocupado || !comentario.trim()}
-              onClick={() => void revisar('devolver')}
-            >
-              Devolver
-            </Boton>
-          </div>
-        </>
+      <label htmlFor={`com-${ev.id}`} className="mt-3 block text-sm font-semibold">
+        Comentario (obligatorio para devolver)
+      </label>
+      <textarea
+        id={`com-${ev.id}`}
+        value={comentario}
+        onChange={(e) => setComentario(e.target.value)}
+        rows={2}
+        maxLength={800}
+        className="mt-1 w-full rounded-xl border-2 border-tinta/20 px-3 py-2"
+      />
+      {error && (
+        <div className="mt-2">
+          <Aviso tono="rojo">{error}</Aviso>
+        </div>
       )}
+      <div className="mt-3 flex gap-2">
+        <Boton variante="amarillo" disabled={ocupado} onClick={() => void revisar('aprobar')}>
+          Aprobar · +{ev.xp} XP
+        </Boton>
+        <Boton
+          variante="claro"
+          className="!border-tinta/30 !text-tinta"
+          disabled={ocupado || !comentario.trim()}
+          onClick={() => void revisar('devolver')}
+        >
+          Devolver
+        </Boton>
+      </div>
     </li>
   );
 }
 
 // ───────────────────────── PP4 Encuentros ─────────────────────────
 
-function Encuentros({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boolean }) {
+function Encuentros({ aula }: { aula: AulaPanel }) {
   const { datos, error, recargar } = useDatos<DatosEncuentros>(`/api/panel/aulas/${aula.id}/encuentros`);
   if (error) return <Aviso tono="rojo">{err(error)}</Aviso>;
   if (!datos) return <p role="status">Cargando…</p>;
@@ -465,9 +454,9 @@ function Encuentros({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boole
     <Tarjeta className="rounded-tl-none">
       <div className="flex flex-col gap-5">
         {datos.encuentros.map((e) => (
-          <FormEncuentro key={e.id} aulaId={aula.id} e={e} soloLectura={soloLectura} alGuardar={recargar} />
+          <FormEncuentro key={e.id} aulaId={aula.id} e={e} alGuardar={recargar} />
         ))}
-        <FormGrupo aulaId={aula.id} inicial={datos.enlaceGrupo} soloLectura={soloLectura} />
+        <FormGrupo aulaId={aula.id} inicial={datos.enlaceGrupo} />
       </div>
     </Tarjeta>
   );
@@ -476,12 +465,10 @@ function Encuentros({ aula, soloLectura }: { aula: AulaPanel; soloLectura: boole
 function FormEncuentro({
   aulaId,
   e,
-  soloLectura,
   alGuardar,
 }: {
   aulaId: string;
   e: DatosEncuentros['encuentros'][number];
-  soloLectura: boolean;
   alGuardar: () => void;
 }) {
   const [enlace, setEnlace] = useState(e.enlace ?? '');
@@ -519,58 +506,44 @@ function FormEncuentro({
       <p className="text-sm text-tinta/70">
         Día {e.dia} · desde el {e.fecha} · {e.codigoDefinido ? 'Código de asistencia definido ✓' : 'Sin código de asistencia'}
       </p>
-      {soloLectura ? (
-        <p className="mt-2 text-sm break-all">Enlace: {e.enlace ?? '—'}</p>
-      ) : (
-        <>
-          <label htmlFor={`enl-${e.id}`} className="mt-3 block text-sm font-semibold">
-            Enlace de Meet o Zoom
-          </label>
-          <input
-            id={`enl-${e.id}`}
-            type="url"
-            value={enlace}
-            onChange={(x) => setEnlace(x.target.value)}
-            placeholder="https://meet.google.com/…"
-            className="mt-1 min-h-11 w-full rounded-xl border-2 border-tinta/20 px-3"
-          />
-          <label htmlFor={`cod-${e.id}`} className="mt-3 block text-sm font-semibold">
-            {e.codigoDefinido ? 'Nuevo código de asistencia (opcional)' : 'Código de asistencia (mínimo 4 caracteres)'}
-          </label>
-          <input
-            id={`cod-${e.id}`}
-            value={codigo}
-            onChange={(x) => setCodigo(x.target.value)}
-            autoComplete="off"
-            className="mt-1 min-h-11 w-full rounded-xl border-2 border-tinta/20 px-3 font-mono uppercase"
-          />
-          {mensaje && (
-            <div className="mt-2">
-              <Aviso tono={mensaje.tono}>{mensaje.texto}</Aviso>
-            </div>
-          )}
-          <Boton type="submit" variante="amarillo" className="mt-3" disabled={ocupado || (codigo.trim().length > 0 && codigo.trim().length < 4)}>
-            {ocupado ? 'Guardando…' : 'Guardar'}
-          </Boton>
-        </>
+      <label htmlFor={`enl-${e.id}`} className="mt-3 block text-sm font-semibold">
+        Enlace de Meet o Zoom
+      </label>
+      <input
+        id={`enl-${e.id}`}
+        type="url"
+        value={enlace}
+        onChange={(x) => setEnlace(x.target.value)}
+        placeholder="https://meet.google.com/…"
+        className="mt-1 min-h-11 w-full rounded-xl border-2 border-tinta/20 px-3"
+      />
+      <label htmlFor={`cod-${e.id}`} className="mt-3 block text-sm font-semibold">
+        {e.codigoDefinido ? 'Nuevo código de asistencia (opcional)' : 'Código de asistencia (mínimo 4 caracteres)'}
+      </label>
+      <input
+        id={`cod-${e.id}`}
+        value={codigo}
+        onChange={(x) => setCodigo(x.target.value)}
+        autoComplete="off"
+        className="mt-1 min-h-11 w-full rounded-xl border-2 border-tinta/20 px-3 font-mono uppercase"
+      />
+      {mensaje && (
+        <div className="mt-2">
+          <Aviso tono={mensaje.tono}>{mensaje.texto}</Aviso>
+        </div>
       )}
+      <Boton type="submit" variante="amarillo" className="mt-3" disabled={ocupado || (codigo.trim().length > 0 && codigo.trim().length < 4)}>
+        {ocupado ? 'Guardando…' : 'Guardar'}
+      </Boton>
     </form>
   );
 }
 
-function FormGrupo({ aulaId, inicial, soloLectura }: { aulaId: string; inicial: string | null; soloLectura: boolean }) {
+function FormGrupo({ aulaId, inicial }: { aulaId: string; inicial: string | null }) {
   const [enlace, setEnlace] = useState(inicial ?? '');
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState<{ tono: 'rojo' | 'verde'; texto: string } | null>(null);
 
-  if (soloLectura) {
-    return (
-      <div className="rounded-xl border-2 border-tinta/10 p-4">
-        <p className="font-extrabold">Grupo del aula</p>
-        <p className="mt-1 text-sm break-all">{inicial ?? 'Sin enlace'}</p>
-      </div>
-    );
-  }
   return (
     <form
       className="rounded-xl border-2 border-tinta/10 p-4"

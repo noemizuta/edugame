@@ -20,7 +20,7 @@ Sitio web educativo gamificado para un **estudio de investigación** de la Unive
 5. Las **respuestas correctas y la retroalimentación nunca se envían al navegador** antes de responder: valida en el servidor.
 6. **Anonimato:** fuera de `identidades`, solo el código `G-XXXXX`; nunca correos ni nombres en la interfaz ni en los CSV.
 7. Consentimiento antes de unirse a un aula. Máximo 30 por aula, equipos de 5 en el experimental.
-8. **Roles** (decisión 6 de `docs/DECISIONES.md`): `estudiante` (por defecto), `promotor`, `investigador` (solo observa, no resuelve actividades) y `admin` (la primera cuenta que ingresa; asigna los roles).
+8. **Roles** (decisiones 6 y 8 de `docs/DECISIONES.md`): `estudiante` (por defecto), `promotor` (sus aulas, todas de un mismo grupo: experimental o control, nunca los dos) y `admin` (la primera cuenta que ingresa; asigna los roles). No hay rol `investigador`.
 9. **No inventes ni modifiques contenido científico.** Si algo falta o parece un error, pregunta.
 
 ## Convenciones

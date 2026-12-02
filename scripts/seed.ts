@@ -5,7 +5,7 @@
  *   npm run seed
  *
  * Crea (sección 14):
- *  - 1 admin, 1 investigador y 2 promotores (decisión 6);
+ *  - 1 admin y 2 promotores, uno por grupo (decisiones 6 y 8);
  *  - 2 aulas (experimental EXPE26 y control CTRL26) que empezaron hace 5 días: hoy es el día 6 de 7 (decisión 7);
  *  - 8 participantes con progreso variado y últimos accesos de hace 0, 1, 3 y 5 días (verde, verde, amarillo, rojo);
  *  - 1 evidencia pendiente;
@@ -249,7 +249,6 @@ async function main() {
   await crearPersonal('seed-admin', 'admin@example.com', 'Admin de prueba', 'admin');
   const sistema: SistemaDoc = { primerAdmin: 'seed-admin', en: ts(hace(60)) };
   await f.collection(COL.config).doc('sistema').set(sistema);
-  await crearPersonal('seed-investigador', 'investigador@example.com', 'Investigador de prueba', 'investigador');
 
   const aulas: Record<Brazo, { id: string; doc: AulaDoc }> = {
     experimental: {
@@ -488,11 +487,12 @@ async function main() {
   for (const { id, doc } of Object.values(aulas)) {
     await f.collection(COL.aulas).doc(id).set(doc);
     await f.collection(COL.codigosUnion).doc(doc.codigoUnion).set({ aulaId: id });
-    for (const enc of ['enc-1', 'enc-2', 'enc-3']) {
-      // Encuentro 1 con enlace y código de asistencia de prueba «FLEMING6».
-      const prueba = enc === 'enc-1';
+    // Solo los encuentros que siguen en el catálogo (decisión 10: hoy, solo enc-2).
+    for (const enc of ['enc-1', 'enc-2', 'enc-3'].filter((e) => actividades.has(e))) {
+      // El primer encuentro vigente, con enlace y código de asistencia de prueba «FLEMING6».
+      const prueba = enc === ['enc-1', 'enc-2', 'enc-3'].find((e) => actividades.has(e));
       await f.collection(COL.aulas).doc(id).collection(COL.encuentros).doc(enc).set({
-        enlace: prueba ? 'https://meet.example.com/encuentro-1' : null,
+        enlace: prueba ? 'https://meet.example.com/encuentro' : null,
         codigoHash: prueba ? createHash('sha256').update('FLEMING6').digest('hex') : null,
         actualizadoPor: 'seed',
         actualizado: ts(ahora),
@@ -526,6 +526,7 @@ async function main() {
       o2: 'https://example.com/formulario-o2?codigo={codigo}',
       satisfaccion: null,
       o3: null,
+      o4: null,
       servicioMedico: null,
     },
     actualizadoPor: null,
@@ -535,7 +536,7 @@ async function main() {
 
   const dia = diaEstudio(FECHA_INICIO, ahora);
   console.log(`\nAulas: EXPE26 (experimental) y CTRL26 (control) · inicio ${FECHA_INICIO} · hoy es el día ${dia}`);
-  console.log('Personal: admin@example.com, investigador@example.com, promotor1@example.com (EXPE26), promotor2@example.com (CTRL26)');
+  console.log('Personal: admin@example.com, promotor1@example.com (EXPE26), promotor2@example.com (CTRL26)');
   console.log('Listo.');
 }
 

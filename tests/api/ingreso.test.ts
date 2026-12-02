@@ -266,26 +266,42 @@ describe('roles asignados por el admin (decisión 6)', () => {
     expect((await cambiarLibre(e.token, e.uid, 'admin')).datos.error).toBe('rol_no_permitido');
   });
 
-  it('el admin convierte a un estudiante en investigador, que va a /seguimiento y no puede resolver actividades', async () => {
+  it('ya no existe el rol investigador (decisión 8): no se asigna y el antiguo se lee como estudiante', async () => {
     const admin = await primerAdmin();
     const e = await estudiante();
     const r = await cambiar(admin, e.uid, 'investigador');
-    expect(r.datos.usuario).toMatchObject({ rol: 'investigador', aulasPromotor: [] });
-    expect((await llamar(postSesion, { token: e.token })).datos).toMatchObject({ rol: 'investigador', siguientePaso: '/seguimiento' });
-    expect((await llamar(postConsentimiento, { token: e.token, cuerpo: { version: VERSION } })).datos.error).toBe('rol_no_permitido');
-    expect((await unirse(e.token, 'EXPE26')).datos.error).toBe('rol_no_permitido');
-    const ev = await db().collection(COL.eventos).where('tipo', '==', 'rol_cambiado').get();
-    expect(ev.docs[0]!.data().detalle).toMatch(/^estudiante → investigador/);
+    expect(r.status).toBe(400);
+    expect(r.datos.error).toBe('entrada_invalida');
+
+    await db().collection(COL.usuarios).doc(e.uid).update({ rol: 'investigador' });
+    expect((await llamar(postSesion, { token: e.token })).datos).toMatchObject({ rol: 'estudiante', siguientePaso: '/unirse' });
+    const busqueda = await llamar(getUsuarios, { token: admin, metodo: 'GET', url: `http://x/api/admin/usuarios?q=${e.email}` });
+    expect(busqueda.datos.usuarios[0]).toMatchObject({ rol: 'estudiante' });
+    expect((await cambiar(admin, e.uid, 'promotor')).datos.usuario).toMatchObject({ rol: 'promotor' });
+  });
+
+  it('un promotor solo tiene aulas de un mismo grupo (decisión 8)', async () => {
+    const admin = await primerAdmin();
+    await crearAula('exp', { brazo: 'experimental', codigoUnion: 'EXPE26' });
+    await crearAula('exp2', { brazo: 'experimental', codigoUnion: 'EXPE27' });
+    await crearAula('ctl', { brazo: 'control', codigoUnion: 'CTRL26' });
+    const e = await estudiante();
+    const mezcla = await cambiar(admin, e.uid, 'promotor', ['exp', 'ctl']);
+    expect(mezcla.status).toBe(409);
+    expect(mezcla.datos.error).toBe('promotor_ambos_grupos');
+    expect((await db().collection(COL.usuarios).doc(e.uid).get()).data()).toMatchObject({ rol: 'estudiante', aulasPromotor: [] });
+
+    expect((await cambiar(admin, e.uid, 'promotor', ['exp', 'exp2'])).datos.usuario).toMatchObject({ aulasPromotor: ['exp', 'exp2'] });
+    expect((await cambiar(admin, e.uid, 'promotor', ['ctl'])).datos.usuario).toMatchObject({ aulasPromotor: ['ctl'] });
   });
 
   it('un estudiante que pasa a promotor sale de su aula y recibe sus aulas', async () => {
     const admin = await primerAdmin();
     await crearAula('exp', { brazo: 'experimental', codigoUnion: 'EXPE26' });
-    await crearAula('ctl', { brazo: 'control', codigoUnion: 'CTRL26' });
     const e = await estudiante();
     await unirse(e.token, 'EXPE26');
-    const r = await cambiar(admin, e.uid, 'promotor', ['exp', 'ctl']);
-    expect(r.datos.usuario).toMatchObject({ rol: 'promotor', aula: null, aulasPromotor: ['exp', 'ctl'] });
+    const r = await cambiar(admin, e.uid, 'promotor', ['exp']);
+    expect(r.datos.usuario).toMatchObject({ rol: 'promotor', aula: null, aulasPromotor: ['exp'] });
     const aula = (await db().collection(COL.aulas).doc('exp').get()).data()!;
     expect(aula.inscritos).toBe(0);
     expect(aula.equipos.E1).toBe(0);
@@ -304,18 +320,18 @@ describe('roles asignados por el admin (decisión 6)', () => {
   it('población a demanda: todos con su rol; correo solo del personal y sin consulta_identidad', async () => {
     await crearAula('exp', { brazo: 'experimental', codigoUnion: 'EXPE26', nombre: 'Enfermería A' });
     const admin = await primerAdmin();
-    const inv = await estudiante('inv');
+    const adm2 = await estudiante('adm2');
     const prom = await estudiante('prom');
     const e = await estudiante('alumna');
     expect((await unirse(e.token, 'EXPE26')).status).toBe(200);
-    await cambiar(admin, inv.uid, 'investigador');
+    await cambiar(admin, adm2.uid, 'admin');
     await cambiar(admin, prom.uid, 'promotor', ['exp']);
 
     const r = await llamar(getPoblacion, { token: admin, metodo: 'GET' });
     expect(r.status).toBe(200);
     expect(r.datos.aulas.map((a: { id: string }) => a.id)).toEqual(['exp']);
     const porUid = new Map(r.datos.usuarios.map((u: { uid: string }) => [u.uid, u]));
-    expect(porUid.get(inv.uid)).toMatchObject({ rol: 'investigador', email: inv.email, aula: null });
+    expect(porUid.get(adm2.uid)).toMatchObject({ rol: 'admin', email: adm2.email, aula: null });
     expect(porUid.get(prom.uid)).toMatchObject({ rol: 'promotor', email: prom.email, aulasPromotor: ['exp'] });
     expect(porUid.get(e.uid)).toMatchObject({ rol: 'estudiante', email: null, codigo: e.codigo, aula: { id: 'exp', nombre: 'Enfermería A' } });
     expect(r.datos.usuarios).toHaveLength(4);

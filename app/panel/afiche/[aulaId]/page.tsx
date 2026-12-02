@@ -13,7 +13,7 @@ type AulaPanel = Awaited<ReturnType<typeof aulasDelPanel>>[number];
 // Afiche A4 del aula: QR con /unirse?codigo=…, el código grande y 3 pasos (PP1).
 export default function PaginaAfiche({ params }: { params: Promise<{ aulaId: string }> }) {
   const { aulaId } = use(params);
-  return <Pantalla pasos={['/panel', '/admin', '/seguimiento']}>{() => <Afiche aulaId={aulaId} />}</Pantalla>;
+  return <Pantalla pasos={['/panel', '/admin']}>{() => <Afiche aulaId={aulaId} />}</Pantalla>;
 }
 
 function Afiche({ aulaId }: { aulaId: string }) {

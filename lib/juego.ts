@@ -6,8 +6,13 @@
  */
 
 export type Brazo = 'experimental' | 'control';
-export const ROLES = ['estudiante', 'promotor', 'investigador', 'admin'] as const;
+export const ROLES = ['estudiante', 'promotor', 'admin'] as const;
 export type Rol = (typeof ROLES)[number];
+/**
+ * Rol leído de Firestore. Un rol que ya no existe (el antiguo `investigador`, decisión 8)
+ * se trata como `estudiante`, para que el admin pueda reasignarlo.
+ */
+export const rolDe = (valor: unknown): Rol => ((ROLES as readonly unknown[]).includes(valor) ? (valor as Rol) : 'estudiante');
 /** Personal del estudio: no pasa por consentimiento ni se une a un aula (decisión 6). */
 export const esPersonal = (rol: Rol): boolean => rol !== 'estudiante';
 export const EQUIPOS = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6'] as const;
@@ -546,12 +551,10 @@ export type Paso =
   | '/bienvenida-aula'
   | '/inicio'
   | '/panel'
-  | '/seguimiento'
   | '/admin';
 
 export const PANEL_DEL_ROL: Record<Exclude<Rol, 'estudiante'>, Paso> = {
   admin: '/admin',
-  investigador: '/seguimiento',
   promotor: '/panel',
 };
 

@@ -178,6 +178,8 @@ export interface ConfigEstudioDoc {
     o2: string | null;
     satisfaccion: string | null;
     o3: string | null;
+    /** Decisión 9: medición diferida de prácticas. Puede faltar en documentos anteriores. */
+    o4?: string | null;
     servicioMedico: string | null;
   };
   actualizadoPor: string | null;

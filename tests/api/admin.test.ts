@@ -182,8 +182,8 @@ describe('vista previa (PA6, criterio 13)', () => {
     expect(m.datos.estado).toBe('pendiente');
     const as = await llamar(vpPost as never, {
       token: admin,
-      url: q('actividades/enc-1/asistencia'),
-      params: { ruta: ['actividades', 'enc-1', 'asistencia'] } as never,
+      url: q('actividades/enc-2/asistencia'),
+      params: { ruta: ['actividades', 'enc-2', 'asistencia'] } as never,
       cuerpo: { codigo: 'vista' },
     });
     expect(as.datos.xpOtorgado).toBe(20);

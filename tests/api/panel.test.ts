@@ -27,7 +27,7 @@ import { correo, crearAula, fechaInicioDia, limpiar, llamar, tokenGoogle } from 
 const VERSION = configJuego().consentimiento.version;
 const DIA = 86_400_000;
 
-async function cuenta(rol: 'promotor' | 'investigador' | 'admin', aulas: string[] = []) {
+async function cuenta(rol: 'promotor' | 'admin', aulas: string[] = []) {
   const email = correo(rol);
   const token = await tokenGoogle(email);
   await llamar(postSesion, { token });
@@ -59,18 +59,18 @@ beforeEach(async () => {
 });
 
 describe('permisos del panel (criterio 12)', () => {
-  it('el promotor solo ve y opera sus aulas; el investigador ve todas pero no edita', async () => {
+  it('el promotor solo ve y opera sus aulas; el admin, todas', async () => {
     const p1 = await cuenta('promotor', ['exp']);
-    const inv = await cuenta('investigador');
+    const adm = await cuenta('admin');
     expect((await GET(getAulasPanel, p1.token)).datos.aulas.map((a: { id: string }) => a.id)).toEqual(['exp']);
     expect((await GET(getParticipantes, p1.token, { params: { aulaId: 'ctl' } })).status).toBe(403);
     expect((await GET(getParticipantes, p1.token, { params: { aulaId: 'exp' } })).status).toBe(200);
     expect((await GET(getCsvEventos, p1.token, { url: 'http://x/api/export/eventos.csv?aulaId=ctl' })).status).toBe(403);
 
-    expect((await GET(getAulasPanel, inv.token)).datos.aulas).toHaveLength(2);
-    expect((await GET(getParticipantes, inv.token, { params: { aulaId: 'ctl' } })).status).toBe(200);
-    const r = await llamar(patchAula, { token: inv.token, metodo: 'PATCH', params: { aulaId: 'exp' }, cuerpo: { enlaceGrupo: null } });
-    expect(r.datos.error).toBe('rol_no_permitido');
+    expect((await GET(getAulasPanel, adm.token)).datos.aulas).toHaveLength(2);
+    expect((await GET(getParticipantes, adm.token, { params: { aulaId: 'ctl' } })).status).toBe(200);
+    const r = await llamar(patchAula, { token: adm.token, metodo: 'PATCH', params: { aulaId: 'ctl' }, cuerpo: { enlaceGrupo: null } });
+    expect(r.status).toBe(200);
 
     const est = await estudianteEn('EXPE26');
     expect((await GET(getAulasPanel, est.token)).status).toBe(403);
@@ -153,6 +153,21 @@ describe('misión de campo (criterio 10)', () => {
     expect((await GET(getEvidencias, p.token, { url: 'http://x/api/panel/evidencias?aulaId=exp' })).datos.evidencias).toHaveLength(0);
   });
 
+  it('decisión 11: «Detector de mitos» se aprueba con +50 XP y la insignia del mismo nombre; la campaña ya no existe', async () => {
+    const p = await cuenta('promotor', ['exp']);
+    const e = await estudianteEn('EXPE26');
+    const detector = { donde: 'Grupo de WhatsApp', mensaje: 'Un mensaje de prueba.', veredicto: 'Es un mito', explicacion: 'Explicación de prueba.' };
+    expect((await llamar(postEvidencia, { token: e.token, cuerpo: { misionId: 'mision-detector', campos: { ...detector, veredicto: 'Quizás' } } })).datos.error).toBe('campos_invalidos');
+    await llamar(postEvidencia, { token: e.token, cuerpo: { misionId: 'mision-detector', campos: detector } });
+    const ev = (await GET(getEvidencias, p.token, { url: 'http://x/api/panel/evidencias?aulaId=exp' })).datos.evidencias[0];
+    expect(ev).toMatchObject({ mision: 'Detector de mitos', xp: 50 });
+    const ok = await llamar(postRevisar, { token: p.token, params: { id: ev.id }, cuerpo: { accion: 'aprobar' } });
+    expect(ok.datos).toMatchObject({ estado: 'aprobada', xpOtorgado: 50 });
+    const yo = (await GET(getYo, e.token)).datos;
+    expect(yo.juego.insignias.find((i: { id: string }) => i.id === 'voz')).toMatchObject({ nombre: 'Detector de mitos', ganada: true });
+    expect((await llamar(postEvidencia, { token: e.token, cuerpo: { misionId: 'mision-campana', campos: {} } })).status).toBe(404);
+  });
+
   it('devuelta con comentario: el participante la ve y puede reenviar', async () => {
     const p = await cuenta('promotor', ['exp']);
     const e = await estudianteEn('EXPE26');
@@ -171,25 +186,38 @@ describe('misión de campo (criterio 10)', () => {
 describe('encuentros y grupo (PP4, criterio 11)', () => {
   it('el promotor define «fleming6»; se guarda solo el hash y el participante lo usa', async () => {
     const p = await cuenta('promotor', ['exp']);
-    const corto = await llamar(putEncuentro, { token: p.token, metodo: 'PUT', params: { aulaId: 'exp', encId: 'enc-1' }, cuerpo: { codigo: 'abc' } });
+    const corto = await llamar(putEncuentro, { token: p.token, metodo: 'PUT', params: { aulaId: 'exp', encId: 'enc-2' }, cuerpo: { codigo: 'abc' } });
     expect(corto.datos.error).toBe('codigo_corto');
     const r = await llamar(putEncuentro, {
       token: p.token,
       metodo: 'PUT',
-      params: { aulaId: 'exp', encId: 'enc-1' },
+      params: { aulaId: 'exp', encId: 'enc-2' },
       cuerpo: { codigo: 'fleming6', enlace: 'https://meet.google.com/abc-defg-hij' },
     });
     expect(r.datos).toMatchObject({ codigoDefinido: true, codigoGuardado: 'FLEMING6' });
-    const doc = (await db().collection(COL.aulas).doc('exp').collection(COL.encuentros).doc('enc-1').get()).data()!;
+    const doc = (await db().collection(COL.aulas).doc('exp').collection(COL.encuentros).doc('enc-2').get()).data()!;
     expect(JSON.stringify(doc)).not.toMatch(/fleming/i);
 
     const lista = await GET(getEncuentros, p.token, { params: { aulaId: 'exp' } });
-    expect(lista.datos.encuentros[0]).toMatchObject({ id: 'enc-1', enlace: 'https://meet.google.com/abc-defg-hij', codigoDefinido: true });
+    expect(lista.datos.encuentros[0]).toMatchObject({ id: 'enc-2', enlace: 'https://meet.google.com/abc-defg-hij', codigoDefinido: true });
     expect(JSON.stringify(lista.datos)).not.toMatch(/fleming/i);
 
     const e = await estudianteEn('EXPE26');
-    expect((await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: 'otro' } })).status).toBe(400);
-    expect((await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: 'FLEMING6 ' } })).datos.xpOtorgado).toBe(20);
+    expect((await llamar(postAsistencia, { token: e.token, params: { id: 'enc-2' }, cuerpo: { codigo: 'otro' } })).status).toBe(400);
+    expect((await llamar(postAsistencia, { token: e.token, params: { id: 'enc-2' }, cuerpo: { codigo: 'FLEMING6 ' } })).datos.xpOtorgado).toBe(20);
+  });
+
+  it('decisión 10: solo queda el encuentro de Una Salud; los ocultos dan 404', async () => {
+    const p = await cuenta('promotor', ['exp']);
+    const lista = await GET(getEncuentros, p.token, { params: { aulaId: 'exp' } });
+    expect(lista.datos.encuentros.map((x: { id: string }) => x.id)).toEqual(['enc-2']);
+    expect(lista.datos.encuentros[0].titulo).toBe('Encuentro en vivo · Consejo de Guardianes: Una Salud');
+    for (const encId of ['enc-1', 'enc-3']) {
+      const r = await llamar(putEncuentro, { token: p.token, metodo: 'PUT', params: { aulaId: 'exp', encId }, cuerpo: { codigo: 'abcd' } });
+      expect(r.status, encId).toBe(404);
+    }
+    const e = await estudianteEn('EXPE26');
+    expect((await llamar(postAsistencia, { token: e.token, params: { id: 'enc-1' }, cuerpo: { codigo: 'abcd' } })).status).toBe(404);
   });
 
   it('guarda el enlace del grupo y rechaza enlaces inválidos', async () => {

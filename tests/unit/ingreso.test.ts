@@ -14,7 +14,6 @@ describe('siguiente paso (sección 5.1 y decisión 6)', () => {
 
   it('el personal va directo a su panel, sin consentimiento ni aula', () => {
     expect(siguientePaso({ ...base, rol: 'admin' })).toBe('/admin');
-    expect(siguientePaso({ ...base, rol: 'investigador' })).toBe('/seguimiento');
     expect(siguientePaso({ ...base, rol: 'promotor' })).toBe('/panel');
   });
 });

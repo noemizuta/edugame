@@ -164,7 +164,7 @@ export async function marcarRetiro(u: Usuario, uid: string, retirado: boolean, a
 
 // ───────────────────────── PA5 Configuración ─────────────────────────
 
-export const CLAVES_ENLACES = ['o1', 'o2', 'satisfaccion', 'o3', 'servicioMedico'] as const;
+export const CLAVES_ENLACES = ['o1', 'o2', 'satisfaccion', 'o3', 'o4', 'servicioMedico'] as const;
 type Enlaces = ConfigEstudioDoc['enlaces'];
 
 /** Acepta http(s) y conserva el texto tal cual (incluido el marcador {codigo}). */
@@ -182,7 +182,7 @@ function enlaceConMarcador(v: string | null | undefined): string | null {
 
 export async function leerConfig() {
   const d = (await db().collection(COL.config).doc('estudio').get()).data() as ConfigEstudioDoc | undefined;
-  const vacio: Enlaces = { o1: null, o2: null, satisfaccion: null, o3: null, servicioMedico: null };
+  const vacio: Enlaces = { o1: null, o2: null, satisfaccion: null, o3: null, o4: null, servicioMedico: null };
   return {
     enlaces: { ...vacio, ...(d?.enlaces ?? {}) },
     actualizado: d?.actualizado?.toDate().toISOString() ?? null,

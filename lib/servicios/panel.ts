@@ -1,6 +1,6 @@
 /**
  * Panel del promotor (PP1–PP5). El promotor opera solo sobre sus aulas; el
- * admin, sobre todas; el investigador solo lee (decisión 6). SOLO SERVIDOR.
+ * admin, sobre todas (decisiones 6 y 8). SOLO SERVIDOR.
  */
 import 'server-only';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
@@ -40,18 +40,14 @@ type Aula = AulaDoc & { id: string };
 
 // ───────────────────────── Permisos ─────────────────────────
 
-export function puedeVerAula(u: Usuario, aulaId: string): boolean {
-  if (u.rol === 'admin' || u.rol === 'investigador') return true;
-  return u.rol === 'promotor' && (u.aulasPromotor ?? []).includes(aulaId);
-}
-
-export function puedeEditarAula(u: Usuario, aulaId: string): boolean {
+/** El admin opera todas las aulas; el promotor, solo las suyas. */
+export function puedeOperarAula(u: Usuario, aulaId: string): boolean {
   if (u.rol === 'admin') return true;
   return u.rol === 'promotor' && (u.aulasPromotor ?? []).includes(aulaId);
 }
 
-async function aulaPermitida(u: Usuario, aulaId: string, editar = false): Promise<Aula> {
-  if (!(editar ? puedeEditarAula(u, aulaId) : puedeVerAula(u, aulaId))) throw new ErrorApi(403, 'aula_no_permitida');
+async function aulaPermitida(u: Usuario, aulaId: string): Promise<Aula> {
+  if (!puedeOperarAula(u, aulaId)) throw new ErrorApi(403, 'aula_no_permitida');
   const s = await db().collection(COL.aulas).doc(aulaId).get();
   if (!s.exists) throw new ErrorApi(404, 'aula_no_encontrada');
   return { ...(s.data() as AulaDoc), id: s.id };
@@ -83,7 +79,7 @@ export function resumenAula(a: Aula, ahora: Date) {
   };
 }
 
-/** Aulas visibles: las propias (promotor) o todas (admin e investigador). */
+/** Aulas visibles: las propias (promotor) o todas (admin). */
 export async function aulasDelPanel(u: Usuario, ahora: Date) {
   const f = db();
   let docs: FirebaseFirestore.DocumentSnapshot[];
@@ -145,7 +141,7 @@ export async function cambiarEquipo(u: Usuario, uid: string, equipo: Equipo, aho
     if (!sU.exists) throw new ErrorApi(404, 'usuario_no_encontrado');
     const e = sU.data() as UsuarioDoc;
     if (e.rol !== 'estudiante' || !e.aulaId) throw new ErrorApi(404, 'usuario_no_encontrado');
-    if (!puedeEditarAula(u, e.aulaId)) throw new ErrorApi(403, 'aula_no_permitida');
+    if (!puedeOperarAula(u, e.aulaId)) throw new ErrorApi(403, 'aula_no_permitida');
     const refAula = db().collection(COL.aulas).doc(e.aulaId);
     const aula = (await tx.get(refAula)).data() as AulaDoc;
     if (aula.brazo !== 'experimental') throw new ErrorApi(400, 'solo_experimental');
@@ -204,7 +200,7 @@ export async function evidenciasPendientes(u: Usuario, aulaId: string) {
 }
 
 /**
- * Aprobar otorga el XP de la misión (30; campaña: 50) una sola vez; devolver
+ * Aprobar otorga el XP de la misión (30; Detector de mitos: 50) una sola vez; devolver
  * exige un comentario y permite reenviar.
  */
 export async function revisarEvidencia(
@@ -223,7 +219,7 @@ export async function revisarEvidencia(
     const sEv = await tx.get(refEv);
     if (!sEv.exists) throw new ErrorApi(404, 'evidencia_no_encontrada');
     const ev = sEv.data() as EvidenciaDoc;
-    if (!puedeEditarAula(u, ev.aulaId)) throw new ErrorApi(403, 'aula_no_permitida');
+    if (!puedeOperarAula(u, ev.aulaId)) throw new ErrorApi(403, 'aula_no_permitida');
     if (ev.estado !== 'pendiente') throw new ErrorApi(409, 'ya_revisada');
 
     const refProg = f.collection(COL.progreso).doc(ev.uid).collection(COL.actividades).doc(ev.misionId);
@@ -265,15 +261,18 @@ export async function revisarEvidencia(
 
 const ENCUENTROS = ['enc-1', 'enc-2', 'enc-3'] as const;
 export type EncuentroId = (typeof ENCUENTROS)[number];
-export const esEncuentro = (x: string): x is EncuentroId => (ENCUENTROS as readonly string[]).includes(x);
+/** Encuentros que siguen en el catálogo (calendario.json puede ocultar algunos: decisión 10). */
+const encuentrosVigentes = () => ENCUENTROS.filter((e) => catalogo().actividades.has(e));
+export const esEncuentro = (x: string): x is EncuentroId => (encuentrosVigentes() as readonly string[]).includes(x);
 
 export async function encuentrosAula(u: Usuario, aulaId: string) {
   const aula = await aulaPermitida(u, aulaId);
-  const refs = ENCUENTROS.map((e) => db().collection(COL.aulas).doc(aulaId).collection(COL.encuentros).doc(e));
-  const snaps = await db().getAll(...refs);
+  const vigentes = encuentrosVigentes();
+  const refs = vigentes.map((e) => db().collection(COL.aulas).doc(aulaId).collection(COL.encuentros).doc(e));
+  const snaps = refs.length ? await db().getAll(...refs) : [];
   return {
     enlaceGrupo: aula.enlaceGrupo,
-    encuentros: ENCUENTROS.map((id, i) => {
+    encuentros: vigentes.map((id, i) => {
       const a = catalogo().actividades.get(id)!.actividad;
       const d = snaps[i]?.data() as EncuentroDoc | undefined;
       return {
@@ -308,7 +307,7 @@ export async function guardarEncuentro(
   datos: { enlace?: string | null; codigo?: string },
   ahora: Date,
 ) {
-  await aulaPermitida(u, aulaId, true);
+  await aulaPermitida(u, aulaId);
   const cambios: Partial<EncuentroDoc> = { actualizadoPor: codigoPersonal(u), actualizado: Timestamp.fromDate(ahora) };
   if (datos.enlace !== undefined) cambios.enlace = validarEnlace(datos.enlace);
   let codigoGuardado: string | null = null;
@@ -325,7 +324,7 @@ export async function guardarEncuentro(
 }
 
 export async function guardarEnlaceGrupo(u: Usuario, aulaId: string, enlace: string | null) {
-  await aulaPermitida(u, aulaId, true);
+  await aulaPermitida(u, aulaId);
   const enlaceGrupo = validarEnlace(enlace);
   await db().collection(COL.aulas).doc(aulaId).update({ enlaceGrupo });
   return { enlaceGrupo };

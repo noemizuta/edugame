@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { type TokenVerificado, verificarToken } from './auth-server';
 import { ErrorApi } from './errores';
 import { db } from './firebase-admin';
-import { type Rol, siguientePaso } from './juego';
+import { type Rol, rolDe, siguientePaso } from './juego';
 import { COL, type UsuarioDoc } from './modelo';
 
 export { ErrorApi };
@@ -81,7 +81,9 @@ export function comprobarAcceso(usuario: Usuario, op: { roles?: readonly Rol[]; 
 
 export async function leerUsuario(uid: string): Promise<Usuario | null> {
   const s = await db().collection(COL.usuarios).doc(uid).get();
-  return s.exists ? { uid, ...(s.data() as UsuarioDoc) } : null;
+  if (!s.exists) return null;
+  const u = s.data() as UsuarioDoc;
+  return { uid, ...u, rol: rolDe(u.rol) };
 }
 
 /** Ruta autenticada con usuario existente en `usuarios`. */

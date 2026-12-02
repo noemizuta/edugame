@@ -76,8 +76,9 @@ describe('contenidos del kit', () => {
     for (const id of ids) expect(id).not.toMatch(/[./]/);
   });
 
-  it('las semanas del kit siguen entre 0 y 18 y los días de apertura dentro de la semana del estudio', () => {
+  it('las semanas del kit siguen entre 0 y 18 y los días de apertura dentro de la semana del estudio (salvo el seguimiento)', () => {
     const dur = catalogo().calendario.duracionDias;
+    const seguimiento = new Set(catalogo().calendario.seguimiento.map((s) => s.id));
     for (const m of catalogo().modulos) {
       expect(m.semana).toBeGreaterThanOrEqual(0);
       expect(m.semana).toBeLessThanOrEqual(18);
@@ -85,7 +86,7 @@ describe('contenidos del kit', () => {
         expect(a.semana).toBeGreaterThanOrEqual(0);
         expect(a.semana).toBeLessThanOrEqual(18);
         expect(a.dia).toBeGreaterThanOrEqual(1);
-        expect(a.dia).toBeLessThanOrEqual(dur);
+        if (!seguimiento.has(a.id)) expect(a.dia, a.id).toBeLessThanOrEqual(dur);
       }
     }
   });
@@ -136,9 +137,11 @@ describe('apertura con el calendario de 1 semana (decisión 7)', () => {
       .filter((a) => a.dia > dia)
       .map((a) => a.id);
 
-  it('el día 1 todo está abierto salvo O2, satisfacción y O3, que abren el día 7', () => {
-    expect(cerrados(1).sort()).toEqual(['eval-o2', 'eval-o3', 'eval-sat']);
-    expect(cerrados(7)).toEqual([]);
+  it('el día 1 todo está abierto salvo O2, satisfacción y O3 (día 7) y O4 (día 37)', () => {
+    expect(cerrados(1).sort()).toEqual(['eval-o2', 'eval-o3', 'eval-o4', 'eval-sat']);
+    expect(cerrados(7)).toEqual(['eval-o4']);
+    expect(cerrados(36)).toEqual(['eval-o4']);
+    expect(cerrados(37)).toEqual([]);
     const evals = modulosDelBrazo('experimental').find((m) => m.id === 'evaluaciones')!;
     expect(estadoModulo(evals, 1, inicio, (id) => id === 'eval-o1').tipo).toBe('proxima');
   });
@@ -152,6 +155,55 @@ describe('validación de calendario.json', () => {
   it('rechaza una apertura de una actividad inexistente o fuera de la semana', () => {
     expect(problemas((f) => void (f.calendario.aperturas['no-existe'] = 2)).join()).toMatch(/la actividad no existe/);
     expect(problemas((f) => void (f.calendario.aperturas['eval-o3'] = 9)).join()).toMatch(/pasa de duracionDias/);
+  });
+
+  it('O4 (decisión 9) va al final de Evaluaciones, para los dos brazos, como evaluación con su enlace', () => {
+    for (const brazo of ['experimental', 'control'] as const) {
+      const evals = modulosDelBrazo(brazo).find((m) => m.id === 'evaluaciones')!;
+      expect(evals.items.map((a) => a.id)).toEqual(['eval-o1', 'eval-o2', 'eval-sat', 'eval-o3', 'eval-o4']);
+      expect(evals.items.at(-1)).toMatchObject({ tipo: 'evaluacion', enlaceConfig: 'estudio.enlaces.o4', dia: 37 });
+    }
+  });
+
+  it('decisión 10: un solo encuentro en vivo (Una Salud), para los dos brazos, y la insignia Nuevo Fleming lo usa', () => {
+    for (const brazo of ['experimental', 'control'] as const) {
+      const enc = modulosDelBrazo(brazo).find((m) => m.id === 'encuentros')!;
+      expect(enc.items.map((a) => a.id)).toEqual(['enc-2']);
+      expect(enc.items[0]!.titulo).toBe('Encuentro en vivo · Consejo de Guardianes: Una Salud');
+      expect(enc.titulo).toBe('Encuentro en vivo');
+    }
+    expect(catalogo().actividades.has('enc-1')).toBe(false);
+    expect(catalogo().config.insignias.find((i) => i.id === 'fleming')!.regla).toBe('enc-2 completada');
+  });
+
+  it('decisión 11: «Detector de mitos» reemplaza a la Campaña del equipo, solo en el experimental', () => {
+    const mis = modulosDelBrazo('experimental').find((m) => m.id === 'misiones')!;
+    expect(mis.items.map((a) => a.id)).toEqual(['mision-botiquin', 'mision-pasalo', 'mision-detector']);
+    expect(mis.items.at(-1)).toMatchObject({ tipo: 'mision', xp: 50, titulo: 'Detector de mitos', dia: 1 });
+    expect(modulosDelBrazo('control').find((m) => m.id === 'misiones')).toBeUndefined();
+    expect(catalogo().actividades.has('mision-campana')).toBe(false);
+    expect(catalogo().config.insignias.find((i) => i.id === 'voz')).toMatchObject({ nombre: 'Detector de mitos', regla: 'mision-detector completada' });
+  });
+
+  it('rechaza una misión en un módulo inexistente, en el de retos o con un ID repetido', () => {
+    const mis = (cambio: object) => (f: ReturnType<typeof fuentes>) => void Object.assign(f.calendario.misiones[0], cambio);
+    expect(problemas(mis({ modulo: 'no-existe' })).join()).toMatch(/misiones.mision-detector: el módulo no-existe no existe/);
+    expect(problemas(mis({ modulo: 'retos' })).join()).toMatch(/misiones.mision-detector: no se puede agregar al módulo de retos/);
+    expect(problemas(mis({ id: 'mision-pasalo' })).join()).toMatch(/ID repetido «mision-pasalo»/);
+  });
+
+  it('rechaza ocultar algo que no existe, dejar un módulo vacío o una insignia que depende de algo oculto', () => {
+    expect(problemas((f) => void (f.calendario.actividades['no-existe'] = { ocultar: true })).join()).toMatch(/no existe en modulos.json/);
+    expect(problemas((f) => void (f.calendario.actividades['enc-2'] = { ocultar: true })).join()).toMatch(/encuentros se queda sin actividades/);
+    expect(problemas((f) => void delete f.calendario.insignias.fleming).join()).toMatch(/insignia fleming: la regla usa «enc-1»/);
+  });
+
+  it('rechaza un seguimiento en un módulo inexistente, en el de retos o repetido en aperturas', () => {
+    const seg = (cambio: object) => (f: ReturnType<typeof fuentes>) => void Object.assign(f.calendario.seguimiento[0], cambio);
+    expect(problemas(seg({ modulo: 'no-existe' })).join()).toMatch(/el módulo no-existe no existe/);
+    expect(problemas(seg({ modulo: 'retos' })).join()).toMatch(/módulo de retos/);
+    expect(problemas((f) => void (f.calendario.aperturas['eval-o4'] = 7)).join()).toMatch(/su día va en «dia»/);
+    expect(problemas(seg({ id: 'eval-o3' })).join()).toMatch(/ID repetido «eval-o3»/);
   });
 });
 

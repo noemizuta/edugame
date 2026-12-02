@@ -21,6 +21,8 @@ Registro de decisiones tomadas con el equipo antes y durante la construcción de
 ## Decisión 6 · Roles (2026-11-14)
 Reemplaza lo que dice la especificación sobre la «investigadora», `INVESTIGADORA_EMAILS` y las invitaciones de personal (secciones 1, 5.3, 7.3, 11, 12 y 14, y el criterio 13 de la sección 18).
 
+> **Modificada por la decisión 8:** ya no existe el rol `investigador` ni `/seguimiento`, y un promotor solo tiene aulas de un mismo grupo.
+
 **Cuatro roles** (`usuarios.rol`): `admin`, `investigador`, `promotor` y `estudiante`.
 
 | Rol | Qué hace |
@@ -46,7 +48,7 @@ Reemplaza lo que dice la especificación sobre la «investigadora», `INVESTIGAD
 Decidido con el equipo, para el **estudio real**. Reemplaza el calendario de 18 semanas de la especificación (secciones 1, 6, 9, 11, 13 y 14, y los criterios 5, 8, 12 y 14).
 
 - **Días, no semanas.** `aula.fechaInicio` es el **día 1** (puede ser cualquier día, no tiene que ser lunes). El día se cuenta con la fecha de Lima. Antes del inicio es 0 o negativo; después del día 7 sigue contando y nada vuelve a cerrarse.
-- **Todo abierto desde el día 1.** Cada estudiante avanza a su ritmo. Las excepciones van en `content/calendario.json` → `aperturas`: hoy **O2, la encuesta de satisfacción y O3 se abren el día 7**. *Pendiente del equipo:* confirmar si O2 se usa (el diseño descrito tiene un test antes y otro después).
+- **Todo abierto desde el día 1.** Cada estudiante avanza a su ritmo. Las excepciones van en `content/calendario.json` → `aperturas`: hoy **O2, la encuesta de satisfacción y O3 se abren el día 7** (y O4 el día 37, según la decisión 9). *Pendiente del equipo:* confirmar si O2 se usa (el diseño descrito tiene un test antes y otro después).
 - **`content/calendario.json`** concentra el cambio sin tocar los archivos del kit. Define la duración (7 días), las aperturas, el texto de fase («Día N de 7»), el semáforo, los textos de la tarjeta («Tu siguiente misión» / «Siguiente tema»), el título y la descripción del módulo de retos («Retos» / «Temas») y las insignias de racha.
 - **Indicadores por día:**
   - **Racha:** días seguidos con al menos un reto completado. Las insignias pasan a **Racha 3, Racha 5 y Racha 7 días**. *Pendiente del equipo:* confirmar esos umbrales.
@@ -59,6 +61,41 @@ Decidido con el equipo, para el **estudio real**. Reemplaza el calendario de 18 
   - Se titulan «Reto K · {tema}» (K = 1…12).
   - Los ID siguen siendo `reto-s5…reto-s16`, y el bono de racha (+10) sigue siendo por tener completo el reto anterior.
 - **Textos del kit que siguen hablando de semanas** (no se cambiaron, para que los revise el equipo): el título de O2 sigue siendo «Cuestionario de la semana 4».
+
+## Decisión 8 · Tres roles y promotores de un solo grupo (2026-11-16)
+Decidido por la administradora del estudio. Modifica la decisión 6.
+
+- **Se quita el rol `investigador`.** Quedan tres roles: `estudiante`, `promotor` y `admin`. Desaparecen `/seguimiento` y el modo de solo lectura del panel. El admin sigue viendo y operando todas las aulas desde `/admin` → Aulas, y exporta los CSV.
+- **Cuentas que ya tenían el rol `investigador`:** se leen como `estudiante` (`rolDe()` en `lib/juego.ts`) hasta que el admin les asigne otro rol. No se cambia nada en Firestore.
+- **Un promotor solo tiene aulas de un mismo grupo**, experimental o control, nunca los dos, para evitar que lleve elementos del juego al control. El servidor rechaza la mezcla (`409 promotor_ambos_grupos`). En «Usuarios y roles», al marcar un aula se bloquean las del otro grupo. Puede tener varias aulas del mismo grupo.
+- No se puede cambiar el grupo de un aula ya creada, así que la regla no se rompe después. Un promotor asignado antes de esta decisión con aulas de los dos grupos conserva sus aulas, pero el panel no deja guardar un cambio hasta que quede con un solo grupo.
+
+## Decisión 9 · Medición diferida O4 de prácticas (2026-11-30)
+Decidido por la administradora del estudio. Complementa la decisión 7.
+
+- **Por qué.** En 7 días casi no cambian las prácticas de automedicación: O3 (día 7) mide sobre todo conocimientos, actitudes, percepción e intención. O4 mide la conducta después de la intervención. La semana de intervención no cambia.
+- **Qué mide.** Solo la dimensión de prácticas del cuestionario CAP. Es un formulario externo, como O1–O3, con el código `G-XXXXX` y para los dos brazos.
+- **Cuándo.** Se abre el **día 37**, 30 días después de O3 (elegido por la administradora frente a los 90 días). Por eso, en el formulario O4 las preguntas de prácticas deben referirse a **«el último mes»**, que es el periodo posterior a la intervención; el periodo de recuerdo de O1 («últimos 3 meses») es distinto y hay que tenerlo en cuenta al comparar. Para pasar a 90 días, basta con cambiar `dia` a 97 en `content/calendario.json` y ajustar las fases.
+- **Cómo está hecho.** `content/calendario.json` → `seguimiento` agrega `eval-o4` al final del módulo Evaluaciones, sin tocar `modulos.json` del kit. El enlace se configura en `/admin` → Configuración (`estudio.enlaces.o4`). El texto de fase pasa a «Semana del estudio terminada» (días 8–36) y a «Seguimiento (O4)» desde el día 37.
+- **Datos.** «Ya lo respondí» queda como evento `completar` de `eval-o4` en `eventos.csv`. No cuenta para `dias_activos` (H3), que solo mide los días 1–7.
+- **Pendiente del equipo:** la app no envía avisos; los promotores deben recordar O4 por el grupo del aula. Hay que prever la pérdida de participantes en ese seguimiento.
+
+## Decisión 10 · Un solo encuentro en vivo (2026-12-01)
+Decidido por la administradora del estudio: en 7 días no caben 3 encuentros.
+
+- **Queda uno:** `enc-2`, «Consejo de Guardianes: Una Salud», con el título «Encuentro en vivo · Consejo de Guardianes: Una Salud». El módulo pasa a llamarse «Encuentro en vivo». Vale para los dos brazos: el control también lo tiene, como charla.
+- **Se ocultan** `enc-1` («Revelación de las placas», que dependía del laboratorio de siembra) y `enc-3` («Festival de campañas»). No aparecen en la app, en el panel ni en la vista previa, y pedirlos por URL da 404.
+- **Cómo está hecho.** `content/calendario.json` → `actividades` oculta actividades del kit o cambia su título, sin tocar `modulos.json`. La validación rechaza ocultar algo que no existe, dejar un módulo sin actividades o una insignia cuya regla use una actividad oculta.
+- **Insignia «Nuevo Fleming»:** su regla pasa a `enc-2 completada` («Asiste al encuentro en vivo»).
+- **Si el equipo decide no tener ningún encuentro:** ocultar también `enc-2` exige quitar el módulo, lo que hoy la validación no permite; habría que agregarlo.
+
+## Decisión 11 · «Detector de mitos» reemplaza a la Campaña del equipo (2026-12-01)
+Decidido por la administradora del estudio: en 7 días no cabe producir, verificar y revisar una campaña por equipo, y su cierre (el Festival de campañas) se quitó en la decisión 10.
+
+- **Se oculta** `mision-campana` y **se agrega** `mision-detector`, «Detector de mitos» (50 XP, solo experimental, abierta desde el día 1). Cada estudiante registra un mensaje real sobre antibióticos, dice si es un mito o es correcto y lo explica con lo aprendido o con una fuente de la OMS o el MINSA. Campos: dónde lo encontró, qué decía (sin nombres), veredicto y explicación con fuente.
+- **Insignia:** «Voz de la campaña» pasa a ser «Detector de mitos» (🔍, «Misión «Detector de mitos» validada»).
+- **Cómo está hecho.** `content/calendario.json` → `misiones` agrega misiones de campo que no están en el kit, con el mismo esquema que las de `modulos.json` más el `modulo` donde van. No se toca `modulos.json`.
+- **Sin contenido científico nuevo:** la misión no trae datos; el promotor revisa que la explicación sea correcta y tenga fuente. *Pendiente del equipo:* revisar el texto de las instrucciones y las opciones de los campos (son nuevos, no vienen del kit). Plazo sugerido para enviarla: día 6.
 
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.
@@ -161,7 +198,7 @@ Al terminar cada fase se informa qué quedó listo y cómo probarlo.
 - **Encuentros.** Se permiten 10 códigos incorrectos por hora y encuentro (solo cuentan los fallos). Si el promotor aún no definió el código, se responde `409 sin_codigo`.
 - **Seed.**
   - Las cuentas quedan vinculadas a «Google» en el emulador, así que aparecen en su ventana de ingreso.
-  - El encuentro 1 tiene el código `FLEMING6`.
+  - El encuentro en vivo tiene el código `FLEMING6` (era el encuentro 1; desde la decisión 10 es `enc-2`).
   - O1 y O2 tienen enlaces de ejemplo, y el aula experimental tiene un enlace de grupo de ejemplo.
 - **Revisión del contenido para el control.** `npm run revision-contenido` genera `docs/REVISION_CONTENIDO.md`. Por ahora hay 12 textos con posible tono de juego («Nivel N ·», «Guardián», «equipo», «misión»). No se cambió ninguno.
 
@@ -170,8 +207,8 @@ Al terminar cada fase se informa qué quedó listo y cómo probarlo.
   - **Actualizado el 2026-11-15 para ahorrar lecturas:** la pestaña ya no lista a todos al abrirse. El admin **busca por correo o por código** G-XXXXX (buscar a un estudiante deja un evento `consulta_identidad`).
   - **«Mostrar población»**, a demanda, lista todas las aulas con sus miembros y roles (`GET /api/admin/poblacion`). Lee un documento por usuario, más las identidades del personal. Los estudiantes aparecen solo con su código, sin correo, por eso no deja `consulta_identidad`.
   - Cada fila tiene un selector de rol con confirmación; si el rol es promotor, también se eligen sus aulas. Un cambio actualiza solo esa fila, sin volver a leer a todos.
-  - El admin entra también a `/panel` (todas las aulas) y a `/seguimiento`.
-- **Investigador:** usa `/seguimiento`, que es el mismo panel en modo de solo lectura (sin cambiar equipos, revisar evidencias ni editar encuentros). Puede descargar los CSV.
+  - El admin entra también a `/panel` (todas las aulas). (`/seguimiento` se quitó en la decisión 8.)
+- **Investigador** (quitado en la decisión 8): usaba `/seguimiento`, el mismo panel en modo de solo lectura.
 - **Semanas activas en `usuarios.semanasActivas`.** Cada evento `respuesta`, `completar` o `evidencia_enviada` de las semanas 5–16 agrega su semana con `arrayUnion` en la misma transacción. El panel y `participantes.csv` usan ese dato y no leen todos los eventos.
 - **Evidencias.**
   - Aprobar otorga el XP de la misión una sola vez, y nunca al control. Devolver exige un comentario.

@@ -6,7 +6,7 @@ const Consulta = z.object({ aulaId: z.string().min(1).max(100).optional(), inclu
 
 /** CSV de eventos (sección 13): UTF-8 con BOM, sin correos ni nombres. */
 export const GET = ruta(
-  { roles: ['promotor', 'admin', 'investigador'], consulta: Consulta },
+  { roles: ['promotor', 'admin'], consulta: Consulta },
   async ({ usuario, consulta, ahora }) => {
     const csv = await csvEventos(usuario, consulta.aulaId, consulta.incluirPrueba === '1');
     return new Response(csv, {

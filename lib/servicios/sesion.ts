@@ -21,6 +21,7 @@ import {
   generarCodigoParticipante,
   limiteAgotado,
   normalizarCodigoAula,
+  rolDe,
   siguientePaso,
   sumarFallo,
 } from '../juego';
@@ -120,7 +121,8 @@ export async function crearSesion(token: TokenVerificado, ahora: Date): Promise<
       return { rol: usuario.rol, siguientePaso: siguientePaso(usuario), perfil: perfilDe(usuario, null, null) };
     }
 
-    const u = snap.data() as UsuarioDoc;
+    const datos = snap.data() as UsuarioDoc;
+    const u: UsuarioDoc = { ...datos, rol: rolDe(datos.rol) };
     if (u.rol === 'estudiante' && u.retirado) throw new ErrorApi(403, 'retirado');
     if (u.rol === 'estudiante' && !dominioPermitido(token.email)) throw new ErrorApi(403, 'dominio_no_permitido');
 

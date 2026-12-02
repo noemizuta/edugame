@@ -60,12 +60,13 @@ const Mision = z.strictObject({
   campos: z.array(CampoMision).min(1, 'Una misión debe tener campos'),
 });
 
-export const ENLACES_ESTUDIO = ['o1', 'o2', 'satisfaccion', 'o3'] as const;
+export const ENLACES_ESTUDIO = ['o1', 'o2', 'satisfaccion', 'o3', 'o4'] as const;
 const EnlaceConfigEstudio = z.enum([
   'estudio.enlaces.o1',
   'estudio.enlaces.o2',
   'estudio.enlaces.satisfaccion',
   'estudio.enlaces.o3',
+  'estudio.enlaces.o4',
 ]);
 const Encuentro = z.strictObject({
   ...base,
@@ -189,6 +190,25 @@ export const CalendarioJson = z.strictObject({
   duracionDias: z.number().int().min(1).max(120),
   /** Día de apertura (1…duracionDias) de las actividades que no se abren el día 1. */
   aperturas: z.record(Id, z.number().int().min(1)),
+  /** Decisión 10: oculta actividades del kit (para los dos brazos) o cambia su título. */
+  actividades: z.record(Id, z.strictObject({ ocultar: z.literal(true).optional(), titulo: Texto.optional() })).default({}),
+  /** Decisión 11: misiones de campo que no están en el kit. Se agregan al final del módulo indicado. */
+  misiones: z.array(Mision.omit({ semana: true }).extend({ modulo: Id })).default([]),
+  /**
+   * Decisión 9: evaluaciones que no están en el kit (O4) y que se abren
+   * después de la semana. Se agregan al final del módulo indicado.
+   */
+  seguimiento: z
+    .array(
+      z.strictObject({
+        id: Id,
+        modulo: Id,
+        titulo: Texto,
+        enlaceConfig: EnlaceConfigEstudio,
+        dia: z.number().int().min(1).max(400),
+      }),
+    )
+    .default([]),
   fases: z.array(Tramo).min(1),
   semaforo: z.strictObject({ verdeHastaDias: z.number().int().min(0), amarilloHastaDias: z.number().int().min(0) }),
   textos: z.strictObject({ tarjetaExperimental: Texto, tarjetaControl: Texto, alDia: Texto, antesDelInicio: Texto }),
@@ -346,13 +366,44 @@ export function construirCatalogo(fuentes: FuentesContenido): Catalogo {
 
   const modulos: Modulo[] = modulosJson.modulos.map(({ _retos, items, ...m }) => {
     if (_retos && items.length > 0) problemas.push(`modulos.json → ${m.id}: el módulo de retos debe tener "items": []`);
-    const propios: ActividadBase[] = items.map((i) => (i.tipo === 'lectura' ? { ...i, html: limpiarHtml(i.html) } : i));
-    const conDia: Actividad[] = (_retos ? itemsRetos : propios).map((a) => ({ ...a, dia: diaDe(a.id) }));
+    const propios: ActividadBase[] = items
+      .filter((i) => !calendario.actividades[i.id]?.ocultar)
+      .map((i) => (i.tipo === 'lectura' ? { ...i, html: limpiarHtml(i.html) } : i))
+      .map((i) => ({ ...i, titulo: calendario.actividades[i.id]?.titulo ?? i.titulo }));
+    const misionesExtra: ActividadBase[] = calendario.misiones
+      .filter((x) => x.modulo === m.id)
+      .map(({ modulo: _modulo, ...x }) => ({ ...x, semana: 0 }));
+    const extra: Actividad[] = calendario.seguimiento
+      .filter((s) => s.modulo === m.id)
+      .map((s) => ({ id: s.id, tipo: 'evaluacion' as const, semana: 18, titulo: s.titulo, enlaceConfig: s.enlaceConfig, dia: s.dia }));
+    const conDia: Actividad[] = [...(_retos ? itemsRetos : [...propios, ...misionesExtra]).map((a) => ({ ...a, dia: diaDe(a.id) })), ...extra];
     const dia = conDia.length ? Math.min(...conDia.map((a) => a.dia)) : 1;
     return { ...m, ...calendario.modulos[m.id], items: conDia, dia };
   });
   for (const id of Object.keys(calendario.modulos)) {
     if (!modulos.some((m) => m.id === id)) problemas.push(`calendario.json → modulos.${id}: el módulo no existe`);
+  }
+  const delKit = new Set(modulosJson.modulos.flatMap((m) => m.items.map((i) => i.id)));
+  for (const [id, a] of Object.entries(calendario.actividades)) {
+    if (!delKit.has(id)) problemas.push(`calendario.json → actividades.${id}: la actividad no existe en modulos.json`);
+    if (a.ocultar && a.titulo) problemas.push(`calendario.json → actividades.${id}: una actividad oculta no lleva título`);
+    if (a.ocultar && id in calendario.aperturas) problemas.push(`calendario.json → actividades.${id}: está oculta y tiene apertura`);
+  }
+  for (const m of modulos) {
+    if (m.items.length === 0 && !modulosJson.modulos.find((x) => x.id === m.id)?._retos) {
+      problemas.push(`calendario.json → el módulo ${m.id} se queda sin actividades`);
+    }
+  }
+  for (const x of calendario.misiones) {
+    const m = modulosJson.modulos.find((y) => y.id === x.modulo);
+    if (!m) problemas.push(`calendario.json → misiones.${x.id}: el módulo ${x.modulo} no existe`);
+    else if (m._retos) problemas.push(`calendario.json → misiones.${x.id}: no se puede agregar al módulo de retos`);
+  }
+  for (const s of calendario.seguimiento) {
+    const m = modulosJson.modulos.find((x) => x.id === s.modulo);
+    if (!m) problemas.push(`calendario.json → seguimiento.${s.id}: el módulo ${s.modulo} no existe`);
+    else if (m._retos) problemas.push(`calendario.json → seguimiento.${s.id}: no se puede agregar al módulo de retos`);
+    if (s.id in calendario.aperturas) problemas.push(`calendario.json → seguimiento.${s.id}: su día va en «dia», no en aperturas`);
   }
 
   // Misión 1: retroalimentación con el mismo filtro de HTML que las lecturas
@@ -380,6 +431,11 @@ export function construirCatalogo(fuentes: FuentesContenido): Catalogo {
     }
   }
   for (const c of mision1Limpia.casos) registrar(c.id, 'caso de mision1.json');
+  // Una insignia no puede depender de una actividad oculta o inexistente.
+  for (const i of config.insignias) {
+    const m = /^([a-z0-9-]+)(?: completada\b|\.puntaje)/i.exec(i.regla.trim());
+    if (m && !actividades.has(m[1]!)) problemas.push(`insignia ${i.id}: la regla usa «${m[1]}», que no está en el catálogo`);
+  }
   for (const [id, dia] of Object.entries(calendario.aperturas)) {
     if (!actividades.has(id)) problemas.push(`calendario.json → aperturas.${id}: la actividad no existe`);
     if (dia > calendario.duracionDias) problemas.push(`calendario.json → aperturas.${id}: el día ${dia} pasa de duracionDias`);

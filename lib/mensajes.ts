@@ -13,6 +13,7 @@ const MENSAJES: Record<string, string> = {
   ultimo_admin: 'Debe quedar al menos un administrador.',
   usuario_no_encontrado: 'No encontramos a ese usuario.',
   aula_no_encontrada: 'Una de las aulas elegidas no existe.',
+  promotor_ambos_grupos: 'Un promotor solo puede tener aulas de un mismo grupo: experimental o control, no los dos.',
   busqueda_invalida: 'Escribe un correo completo o un código G-XXXXX.',
   sin_conexion: 'No hay conexión. Revisa tu internet e inténtalo de nuevo.',
   codigo_asistencia_incorrecto: 'Código incorrecto. Revisa con tu promotor.',

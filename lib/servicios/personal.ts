@@ -7,7 +7,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import type { Usuario } from '../api';
 import { ErrorApi } from '../errores';
 import { db } from '../firebase-admin';
-import { type Rol, esCodigoParticipante, normalizarCodigoParticipante } from '../juego';
+import { type Rol, esCodigoParticipante, normalizarCodigoParticipante, rolDe } from '../juego';
 import { type AulaDoc, COL, type IdentidadDoc, type UsuarioDoc } from '../modelo';
 import { agregarEvento, nuevoEvento } from './eventos';
 
@@ -39,7 +39,7 @@ async function filas(uids: string[]): Promise<FilaUsuario[]> {
       return {
         uid: s.id,
         codigo: u.codigo,
-        rol: u.rol,
+        rol: rolDe(u.rol),
         email: (identidades[i]?.data() as IdentidadDoc | undefined)?.email ?? null,
         aula: u.aulaId ? { id: u.aulaId, nombre: nombres.get(u.aulaId) ?? u.aulaId } : null,
         aulasPromotor: u.aulasPromotor ?? [],
@@ -110,17 +110,18 @@ export async function poblacion(): Promise<{ aulas: AulaPoblacion[]; usuarios: F
   });
   const nombres = new Map(aulas.map((a) => [a.id, a.nombre]));
 
-  const personal = usuariosSnap.docs.filter((d) => (d.get('rol') as Rol) !== 'estudiante');
+  const personal = usuariosSnap.docs.filter((d) => rolDe(d.get('rol')) !== 'estudiante');
   const identidades = personal.length ? await f.getAll(...personal.map((d) => f.collection(COL.identidades).doc(d.id))) : [];
   const correos = new Map(identidades.map((s) => [s.id, (s.data() as IdentidadDoc | undefined)?.email ?? null]));
 
   const usuarios = usuariosSnap.docs.map((d): FilaUsuario => {
     const u = d.data() as Pick<UsuarioDoc, 'codigo' | 'rol' | 'aulaId' | 'aulasPromotor' | 'retirado'>;
+    const rol = rolDe(u.rol);
     return {
       uid: d.id,
       codigo: u.codigo ?? null,
-      rol: u.rol,
-      email: u.rol === 'estudiante' ? null : (correos.get(d.id) ?? null),
+      rol,
+      email: rol === 'estudiante' ? null : (correos.get(d.id) ?? null),
       aula: u.aulaId ? { id: u.aulaId, nombre: nombres.get(u.aulaId) ?? u.aulaId } : null,
       aulasPromotor: u.aulasPromotor ?? [],
       retirado: u.retirado ?? false,
@@ -133,7 +134,8 @@ export async function poblacion(): Promise<{ aulas: AulaPoblacion[]; usuarios: F
  * Cambia el rol de un usuario registrado.
  * - Nadie cambia su propio rol; no se puede quitar el rol al último admin.
  * - Un estudiante que pasa a personal sale de su aula (se descuentan inscritos y equipo).
- * - Un promotor recibe sus aulas (`aulasPromotor`); los demás roles quedan sin aulas.
+ * - Un promotor recibe sus aulas (`aulasPromotor`), todas de un mismo grupo (experimental o
+ *   control, nunca los dos: decisión 8); los demás roles quedan sin aulas.
  */
 export async function cambiarRol(admin: Usuario, uid: string, rol: Rol, aulasPromotor: string[], ahora: Date) {
   if (uid === admin.uid) throw new ErrorApi(403, 'propio_rol');
@@ -143,7 +145,8 @@ export async function cambiarRol(admin: Usuario, uid: string, rol: Rol, aulasPro
   await f.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) throw new ErrorApi(404, 'usuario_no_encontrado');
-    const u = snap.data() as UsuarioDoc;
+    const datos = snap.data() as UsuarioDoc;
+    const u: UsuarioDoc = { ...datos, rol: rolDe(datos.rol) };
 
     if (u.rol === 'admin' && rol !== 'admin') {
       const admins = await tx.get(f.collection(COL.usuarios).where('rol', '==', 'admin'));
@@ -154,6 +157,8 @@ export async function cambiarRol(admin: Usuario, uid: string, rol: Rol, aulasPro
     if (aulas.length > 0) {
       const snaps = await tx.getAll(...aulas.map((a) => f.collection(COL.aulas).doc(a)));
       if (snaps.some((s) => !s.exists)) throw new ErrorApi(400, 'aula_no_encontrada');
+      const brazos = new Set(snaps.map((s) => (s.data() as AulaDoc).brazo));
+      if (brazos.size > 1) throw new ErrorApi(409, 'promotor_ambos_grupos');
     }
     const aulaActual = u.aulaId ? await tx.get(f.collection(COL.aulas).doc(u.aulaId)) : null;
 
