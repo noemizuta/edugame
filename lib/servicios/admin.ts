@@ -102,6 +102,46 @@ export async function editarAula(
   });
 }
 
+/**
+ * Elimina un aula (decisión 14), con cuidados para no perder datos del estudio:
+ * - solo un aula ya desactivada, y confirmando con su nombre exacto;
+ * - solo si ningún estudiante (ni retirado) pertenece a ella: si tiene, hay que
+ *   moverlos primero (PA4), así su progreso y sus eventos se conservan;
+ * - borra el aula, sus encuentros y su código de unión, y la quita de los
+ *   promotores que la tenían. Los eventos pasados no se borran.
+ * Queda el evento `aula_eliminada`.
+ */
+export async function eliminarAula(u: Usuario, id: string, confirmacion: string, ahora: Date) {
+  const f = db();
+  const ref = f.collection(COL.aulas).doc(id);
+  return f.runTransaction(async (tx) => {
+    const s = await tx.get(ref);
+    if (!s.exists) throw new ErrorApi(404, 'aula_no_encontrada');
+    const aula = s.data() as AulaDoc;
+    if (aula.activa) throw new ErrorApi(409, 'aula_activa');
+    if (confirmacion.trim() !== aula.nombre.trim()) throw new ErrorApi(400, 'confirmacion_incorrecta');
+    const [conEstudiantes, promotores, encuentros, codigo] = await Promise.all([
+      tx.get(f.collection(COL.usuarios).where('aulaId', '==', id).limit(1)),
+      tx.get(f.collection(COL.usuarios).where('aulasPromotor', 'array-contains', id)),
+      tx.get(ref.collection(COL.encuentros)),
+      tx.get(f.collection(COL.codigosUnion).doc(aula.codigoUnion)),
+    ]);
+    if (!conEstudiantes.empty || aula.inscritos > 0) throw new ErrorApi(409, 'aula_con_participantes', { inscritos: aula.inscritos });
+
+    for (const p of promotores.docs) tx.update(p.ref, { aulasPromotor: FieldValue.arrayRemove(id) });
+    for (const e of encuentros.docs) tx.delete(e.ref);
+    if (codigo.exists && (codigo.data() as { aulaId?: string }).aulaId === id) tx.delete(codigo.ref);
+    tx.delete(ref);
+    agregarEvento(
+      tx,
+      nuevoEvento(u.uid, u, null, 'aula_eliminada', ahora, {
+        detalle: `${aula.nombre} · ${aula.brazo}${aula.prueba ? ' · prueba' : ''} · por ${porDe(u)}`,
+      }),
+    );
+    return { eliminada: id, promotoresActualizados: promotores.size };
+  });
+}
+
 // ───────────────────────── PA4 Participantes ─────────────────────────
 
 /**

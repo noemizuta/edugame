@@ -140,6 +140,7 @@ export const TIPOS_EVENTO = [
   'retirado',
   'consulta_identidad',
   'rol_cambiado',
+  'aula_eliminada',
 ] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 

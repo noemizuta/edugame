@@ -125,9 +125,22 @@ function NuevaAula({ alCrear }: { alCrear: () => void }) {
 
 function FilaAula({ a, alCambiar }: { a: AulaAdmin; alCambiar: () => void }) {
   const [fecha, setFecha] = useState(a.fechaInicio);
-  const [confirmar, setConfirmar] = useState<'codigo' | 'fecha' | null>(null);
+  const [confirmar, setConfirmar] = useState<'codigo' | 'fecha' | 'eliminar' | null>(null);
+  const [nombreConfirmado, setNombreConfirmado] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<Mensaje>(null);
+
+  async function eliminar() {
+    setOcupado(true);
+    setMsg(null);
+    try {
+      await llamar(`/api/admin/aulas/${a.id}`, { metodo: 'DELETE', cuerpo: { confirmacion: nombreConfirmado } });
+      alCambiar();
+    } catch (x) {
+      setMsg({ tono: 'rojo', texto: err(x) });
+      setOcupado(false);
+    }
+  }
 
   async function cambiar(cuerpo: Record<string, unknown>) {
     setOcupado(true);
@@ -175,7 +188,41 @@ function FilaAula({ a, alCambiar }: { a: AulaAdmin; alCambiar: () => void }) {
         <Boton variante="claro" className="!border-tinta/30 !py-2 text-sm !text-tinta" onClick={() => setConfirmar(confirmar === 'fecha' ? null : 'fecha')}>
           Cambiar fecha de inicio
         </Boton>
+        {!a.activa && (
+          <Boton
+            variante="claro"
+            className="!border-rojo/40 !py-2 text-sm !text-rojo"
+            onClick={() => {
+              setNombreConfirmado('');
+              setConfirmar(confirmar === 'eliminar' ? null : 'eliminar');
+            }}
+          >
+            Eliminar aula
+          </Boton>
+        )}
       </div>
+      {confirmar === 'eliminar' && (
+        <div className="mt-3 rounded-xl bg-red-50 p-3 text-sm">
+          <p className="font-semibold">Eliminar un aula no se puede deshacer.</p>
+          <p className="mt-1">
+            Solo se puede eliminar si no tiene estudiantes ({a.inscritos} inscritos). Si los tiene, muévelos antes a otra aula en
+            «Participantes». Se borran el aula, sus encuentros y su código, y se quita de los promotores que la tenían. Los eventos
+            pasados se conservan.
+          </p>
+          <label className="mt-2 block font-semibold">
+            Para confirmar, escribe el nombre del aula: <span className="font-mono">{a.nombre}</span>
+            <input className={campo} value={nombreConfirmado} onChange={(e) => setNombreConfirmado(e.target.value)} autoComplete="off" />
+          </label>
+          <Boton
+            variante="rosa"
+            className="mt-2 !py-2"
+            disabled={ocupado || nombreConfirmado.trim() !== a.nombre.trim() || a.inscritos > 0}
+            onClick={() => void eliminar()}
+          >
+            Sí, eliminar el aula
+          </Boton>
+        </div>
+      )}
       {confirmar === 'codigo' && (
         <div className="mt-3 rounded-xl bg-amber-50 p-3 text-sm">
           <p>El código actual dejará de funcionar (también en los afiches impresos). ¿Generar uno nuevo?</p>

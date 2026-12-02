@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ruta } from '@/lib/api';
-import { editarAula } from '@/lib/servicios/admin';
+import { editarAula, eliminarAula } from '@/lib/servicios/admin';
 
 const Cambios = z.object({
   activa: z.boolean().optional(),
@@ -15,4 +15,12 @@ const Cambios = z.object({
 export const PATCH = ruta<z.infer<typeof Cambios>, undefined, { id: string }>(
   { roles: ['admin'], cuerpo: Cambios },
   async ({ usuario, cuerpo, params, ahora }) => editarAula(usuario, params.id, cuerpo, ahora),
+);
+
+const Eliminar = z.object({ confirmacion: z.string().max(120) });
+
+/** Decisión 14: elimina un aula desactivada y sin estudiantes, confirmando con su nombre. */
+export const DELETE = ruta<z.infer<typeof Eliminar>, undefined, { id: string }>(
+  { roles: ['admin'], cuerpo: Eliminar },
+  async ({ usuario, cuerpo, params, ahora }) => eliminarAula(usuario, params.id, cuerpo.confirmacion, ahora),
 );

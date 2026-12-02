@@ -5,7 +5,7 @@ import { POST as postUnirse } from '@/app/api/aulas/unirse/route';
 import { PATCH as patchPerfil } from '@/app/api/perfil/route';
 import { GET as getRanking } from '@/app/api/ranking/route';
 import { GET as getAulasAdmin, POST as postAula } from '@/app/api/admin/aulas/route';
-import { PATCH as patchAulaAdmin } from '@/app/api/admin/aulas/[id]/route';
+import { DELETE as deleteAulaAdmin, PATCH as patchAulaAdmin } from '@/app/api/admin/aulas/[id]/route';
 import { PATCH as patchRol } from '@/app/api/admin/usuarios/[uid]/rol/route';
 import { POST as postMover } from '@/app/api/admin/participantes/[uid]/mover/route';
 import { POST as postRetirar } from '@/app/api/admin/participantes/[uid]/retirar/route';
@@ -80,6 +80,38 @@ describe('aulas (PA1, criterio 13)', () => {
     expect(r.datos.aula.dia).toBe(5);
     expect((await llamar(postUnirse, { token: e.token, cuerpo: { codigo: a.codigoUnion } })).datos.error).toBe('codigo_incorrecto');
     expect((await llamar(postUnirse, { token: e.token, cuerpo: { codigo: r.datos.aula.codigoUnion } })).status).toBe(200);
+  });
+
+  it('decisión 14: elimina solo un aula inactiva, sin estudiantes y confirmando su nombre', async () => {
+    const a = await nuevaAula({ nombre: 'Aula a borrar' });
+    const p = await registrar('promotor');
+    await llamar(patchRol, { token: admin, metodo: 'PATCH', params: { uid: p.uid }, cuerpo: { rol: 'promotor', aulasPromotor: [a.id] } });
+    await db().collection(COL.aulas).doc(a.id).collection(COL.encuentros).doc('enc-2').set({ enlace: null, codigoHash: null });
+    const borrar = (token: string, id: string, confirmacion: string) =>
+      llamar(deleteAulaAdmin, { token, metodo: 'DELETE', params: { id }, cuerpo: { confirmacion } });
+
+    expect((await borrar(admin, a.id, 'Aula a borrar')).datos.error).toBe('aula_activa');
+    await llamar(patchAulaAdmin, { token: admin, metodo: 'PATCH', params: { id: a.id }, cuerpo: { activa: false } });
+    expect((await borrar(admin, a.id, 'Otro nombre')).datos.error).toBe('confirmacion_incorrecta');
+    expect((await borrar(p.token, a.id, 'Aula a borrar')).datos.error).toBe('rol_no_permitido');
+
+    // Con estudiantes (aunque esté inactiva) no se elimina.
+    const b = await nuevaAula({ nombre: 'Aula con gente' });
+    await estudianteEn(b.codigoUnion);
+    await llamar(patchAulaAdmin, { token: admin, metodo: 'PATCH', params: { id: b.id }, cuerpo: { activa: false } });
+    expect((await borrar(admin, b.id, 'Aula con gente')).datos.error).toBe('aula_con_participantes');
+    expect((await db().collection(COL.aulas).doc(b.id).get()).exists).toBe(true);
+
+    const ok = await borrar(admin, a.id, ' Aula a borrar ');
+    expect(ok.datos).toMatchObject({ eliminada: a.id, promotoresActualizados: 1 });
+    expect((await db().collection(COL.aulas).doc(a.id).get()).exists).toBe(false);
+    expect((await db().collection(COL.aulas).doc(a.id).collection(COL.encuentros).get()).empty).toBe(true);
+    expect((await db().collection(COL.codigosUnion).doc(a.codigoUnion).get()).exists).toBe(false);
+    expect((await db().collection(COL.usuarios).doc(p.uid).get()).data()!.aulasPromotor).toEqual([]);
+    const ev = await db().collection(COL.eventos).where('tipo', '==', 'aula_eliminada').get();
+    expect(ev.size).toBe(1);
+    expect(ev.docs[0]!.data().detalle).toContain('Aula a borrar');
+    expect((await borrar(admin, a.id, 'Aula a borrar')).status).toBe(404);
   });
 
   it('solo el admin crea aulas', async () => {

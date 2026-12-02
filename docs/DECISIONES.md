@@ -112,6 +112,17 @@ Decidido por la administradora del estudio: lo primero que hace el estudiante es
 - La tarjeta «Tu siguiente misión» / «Siguiente tema» busca primero en Mi progreso: con O1 abierto y pendiente (y su enlace configurado) lleva a O1; después sigue el orden de `modulos.json`. El día 7 llevará a O2, satisfacción y O3 antes que a los retos pendientes, y el día 37 a O4.
 - Una evaluación sin enlace configurado no cuenta como pendiente, así que la tarjeta no lleva a ella.
 
+## Decisión 14 · El admin puede eliminar aulas (2026-12-01)
+Pedido por la administradora del estudio. Antes solo se podían desactivar.
+
+- **Quién:** solo el admin (`DELETE /api/admin/aulas/{id}`), desde `/admin` → Aulas → «Eliminar aula».
+- **Cuidados:**
+  - solo aparece y funciona en un aula **ya desactivada** (`409 aula_activa`);
+  - hay que **escribir el nombre del aula** para confirmar (`400 confirmacion_incorrecta`);
+  - solo si **ningún estudiante** pertenece a ella, ni siquiera retirado (`409 aula_con_participantes`). Para eliminarla, primero se mueven sus estudiantes a otra aula en «Participantes», así su progreso y sus eventos se conservan.
+- **Qué borra:** el aula, sus encuentros y su código de unión, y la quita de `aulasPromotor` de los promotores que la tenían. **No** borra eventos pasados.
+- **Registro:** evento `aula_eliminada` con el nombre, el grupo y quién la eliminó.
+
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.
 - `m1-c10` menciona la «Misión Guardianes en Red», pero en `modulos.json` la misión se llama «Campaña del equipo» (`mision-campana`).
