@@ -175,7 +175,9 @@ export async function yo(ctx: Ctx) {
   const enlaces = (await ctx.almacen.lector().configEstudio())?.enlaces as Record<string, string | null> | undefined;
   const cuenta = cuentaComoPendiente(enlaces);
 
-  const ms: MisionSemana = misionDeLaSemana(modulos, ctx.dia, hecha, cuenta);
+  // Decisión 13: la tarjeta lleva primero a las evaluaciones abiertas y pendientes (O1 antes de jugar).
+  const primeroProgreso = [...modulos.filter((m) => m.grupo === 'Mi progreso'), ...modulos.filter((m) => m.grupo !== 'Mi progreso')];
+  const ms: MisionSemana = misionDeLaSemana(primeroProgreso, ctx.dia, hecha, cuenta);
   let semanal: { tipo: MisionSemana['tipo']; titulo?: string; enlace?: string; texto: string };
   if (ms.tipo === 'actividad') {
     const a = catalogo().actividades.get(ms.actividadId)!.actividad;

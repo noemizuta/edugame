@@ -6,6 +6,11 @@
     "eval-sat": 7,
     "eval-o3": 7
   },
+  "consentimiento": {
+    "version": "2.1",
+    "texto": "Participo voluntariamente en el estudio «Intervención educativa gamificada sobre antibióticos y resistencia bacteriana» de la Universidad Nacional del Callao. Entiendo que: (1) ingreso con mi cuenta de Google y que mi correo se guarda por separado, solo para identificar mi cuenta, y nunca aparece en los datos del estudio; (2) la app me asigna un código anónimo y registra mi actividad (ingresos, respuestas y misiones) asociada solo a ese código; (3) mi promotor PRO-RAM y la administradora del estudio pueden ver el nombre de mi cuenta de Google junto a mi código, solo en la lista de mi aula y para contactarme durante el estudio; ese nombre nunca aparece junto a mis respuestas ni en los datos del estudio; (4) puedo retirarme en cualquier momento sin consecuencias académicas. Esta aceptación digital complementa el consentimiento informado firmado.",
+    "casilla": "Acepto participar"
+  },
   "actividades": {
     "enc-1": { "ocultar": true },
     "enc-3": { "ocultar": true },

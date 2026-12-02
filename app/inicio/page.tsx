@@ -9,7 +9,8 @@ import { rutaPagina } from '@/lib/vista-previa-cliente';
 import type { DatosYo } from '@/lib/tipos-cliente';
 type ModuloInicio = DatosYo['modulos'][number];
 
-const ORDEN_GRUPOS = ['Aprender', 'Jugar y actuar', 'Actividades', 'Conectar', 'Mi progreso'];
+// Decisión 13: «Mi progreso» va primero, porque lo primero es responder O1 antes de jugar.
+const ORDEN_GRUPOS = ['Mi progreso', 'Aprender', 'Jugar y actuar', 'Actividades', 'Conectar'];
 
 // P05 Inicio
 export default function PaginaInicio() {

@@ -190,6 +190,8 @@ export const CalendarioJson = z.strictObject({
   duracionDias: z.number().int().min(1).max(120),
   /** Día de apertura (1…duracionDias) de las actividades que no se abren el día 1. */
   aperturas: z.record(Id, z.number().int().min(1)),
+  /** Decisión 12: reemplaza el consentimiento de config-juego.json (nueva versión y texto). */
+  consentimiento: ConfigJuego.shape.consentimiento.optional(),
   /** Decisión 10: oculta actividades del kit (para los dos brazos) o cambia su título. */
   actividades: z.record(Id, z.strictObject({ ocultar: z.literal(true).optional(), titulo: Texto.optional() })).default({}),
   /** Decisión 11: misiones de campo que no están en el kit. Se agregan al final del módulo indicado. */
@@ -327,6 +329,7 @@ export function construirCatalogo(fuentes: FuentesContenido): Catalogo {
     ...configOriginal,
     semaforo: calendario.semaforo,
     fases: calendario.fases,
+    consentimiento: calendario.consentimiento ?? configOriginal.consentimiento,
     nombresControl: { ...configOriginal.nombresControl, tarjetaSemana: calendario.textos.tarjetaControl },
     insignias: configOriginal.insignias.map((i) => ({ ...i, ...calendario.insignias[i.id] })),
   };

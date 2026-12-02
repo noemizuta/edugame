@@ -222,11 +222,12 @@ function MiAula({ aula }: { aula: AulaPanel }) {
           </ul>
 
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[34rem] text-left text-sm">
+            <table className="w-full min-w-[42rem] text-left text-sm">
               <caption className="sr-only">Participantes del aula</caption>
               <thead>
                 <tr className="border-b border-tinta/15">
                   <th className="py-2 pr-2">Código</th>
+                  <th className="py-2 pr-2">Nombre (Google)</th>
                   {exp && <th className="py-2 pr-2">Equipo</th>}
                   {exp && <th className="py-2 pr-2 text-right">XP</th>}
                   <th className="py-2 pr-2 text-right">Días activos</th>
@@ -239,7 +240,7 @@ function MiAula({ aula }: { aula: AulaPanel }) {
               <tbody>
                 {datos.participantes.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="py-3 text-tinta/70">
+                    <td colSpan={7} className="py-3 text-tinta/70">
                       Aún no se une nadie. Comparte el código o el afiche.
                     </td>
                   </tr>
@@ -250,6 +251,7 @@ function MiAula({ aula }: { aula: AulaPanel }) {
                       {p.codigo}
                       {p.retirado && <span className="ml-1 font-sans text-xs">(retirado)</span>}
                     </td>
+                    <td className="py-2 pr-2">{p.nombre ?? '—'}</td>
                     {exp && <td className="py-2 pr-2">{p.equipo ?? '—'}</td>}
                     {exp && <td className="py-2 pr-2 text-right">{p.xp}</td>}
                     <td className="py-2 pr-2 text-right">{p.diasActivos}</td>
@@ -275,6 +277,10 @@ function MiAula({ aula }: { aula: AulaPanel }) {
           </div>
           <p className="mt-3 text-sm text-tinta/80">
             Protocolo: 🟡 → envía el mensaje. 🔴 → mensaje personal y una llamada breve.
+          </p>
+          <p className="mt-1 text-sm text-tinta/80">
+            El nombre es el de su cuenta de Google y sirve solo para contactarlos. No lo compartas ni lo anotes junto a sus
+            respuestas.
           </p>
         </>
       )}

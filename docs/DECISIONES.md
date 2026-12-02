@@ -97,6 +97,21 @@ Decidido por la administradora del estudio: en 7 días no cabe producir, verific
 - **Cómo está hecho.** `content/calendario.json` → `misiones` agrega misiones de campo que no están en el kit, con el mismo esquema que las de `modulos.json` más el `modulo` donde van. No se toca `modulos.json`.
 - **Sin contenido científico nuevo:** la misión no trae datos; el promotor revisa que la explicación sea correcta y tenga fuente. *Pendiente del equipo:* revisar el texto de las instrucciones y las opciones de los campos (son nuevos, no vienen del kit). Plazo sugerido para enviarla: día 6.
 
+## Decisión 12 · Nombre junto al código en Mi aula (2026-12-01)
+Decidido por la administradora del estudio, para que los promotores puedan contactar a sus estudiantes. Modifica la regla de anonimato (CLAUDE.md, regla 6).
+
+- **Dónde:** solo en la tabla de la pestaña **Mi aula** del panel (`GET /api/panel/aulas/{id}/participantes`, campo `nombre`), que ven el promotor de esa aula y el admin. Columna «Nombre (Google)», con una nota para no compartirlo ni anotarlo junto a las respuestas.
+- **Dónde no:** evidencias, ranking, equipos, eventos, CSV y cualquier otra pantalla. En Firestore el nombre sigue solo en `identidades` (`nombreGoogle`); se lee al armar la tabla y no se copia a otros documentos.
+- **Qué nombre:** el de la cuenta de Google con que ingresa el estudiante. Puede no ser su nombre y apellidos reales.
+- **Consentimiento 2.1:** `content/calendario.json` → `consentimiento` reemplaza al de `config-juego.json` (que sigue igual que el kit) y agrega el punto (3): el promotor y la administradora ven el nombre de Google junto al código, solo en la lista del aula y para contactar. *Pendiente del equipo:* aprobar el texto y comunicar el cambio al Comité de Ética; el consentimiento firmado debe decir lo mismo. Quien ya aceptó la versión 2.0 no vuelve a ver la pantalla: la app no pide aceptar de nuevo cuando cambia la versión.
+
+## Decisión 13 · «Mi progreso» primero en Inicio (2026-12-01)
+Decidido por la administradora del estudio: lo primero que hace el estudiante es responder O1, antes de jugar.
+
+- En Inicio (los dos brazos), el grupo **Mi progreso** (Evaluaciones) aparece arriba, antes de Aprender, Jugar y actuar (o Actividades) y Conectar.
+- La tarjeta «Tu siguiente misión» / «Siguiente tema» busca primero en Mi progreso: con O1 abierto y pendiente (y su enlace configurado) lleva a O1; después sigue el orden de `modulos.json`. El día 7 llevará a O2, satisfacción y O3 antes que a los retos pendientes, y el día 37 a O4.
+- Una evaluación sin enlace configurado no cuenta como pendiente, así que la tarjeta no lleva a ella.
+
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.
 - `m1-c10` menciona la «Misión Guardianes en Red», pero en `modulos.json` la misión se llama «Campaña del equipo» (`mision-campana`).

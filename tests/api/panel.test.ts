@@ -93,6 +93,11 @@ describe('semáforo y mensajes (criterio 12)', () => {
     expect(fila(est[1]!.uid).mensaje).toBe(configJuego().reenganche.amarillo.replaceAll('{codigo}', est[1]!.codigo));
     expect(fila(est[2]!.uid).mensaje).toContain(est[2]!.codigo);
     expect(JSON.stringify(r.datos)).not.toContain('@');
+    // Decisión 12: el nombre de Google aparece junto al código, solo en esta tabla.
+    expect(fila(est[0]!.uid).nombre).toBe('Persona de prueba');
+    const adm = await cuenta('admin');
+    const rAdm = await GET(getParticipantes, adm.token, { params: { aulaId: 'exp' } });
+    expect(rAdm.datos.participantes.find((x: { uid: string }) => x.uid === est[0]!.uid).nombre).toBe('Persona de prueba');
   });
 });
 
@@ -136,6 +141,7 @@ describe('misión de campo (criterio 10)', () => {
     expect(pend.datos.evidencias).toHaveLength(1);
     const ev = pend.datos.evidencias[0];
     expect(ev).toMatchObject({ mision: 'Auditoría del botiquín', codigo: e.codigo, equipo: e.equipo });
+    expect(JSON.stringify(pend.datos)).not.toContain('Persona de prueba'); // decisión 12: sin nombres junto a respuestas
     expect(ev.campos[0]).toEqual({ etiqueta: '¿Encontraste antibióticos sobrantes?', valor: 'Sí' });
 
     const sinComentario = await llamar(postRevisar, { token: p.token, params: { id: ev.id }, cuerpo: { accion: 'devolver', comentario: '  ' } });
@@ -254,12 +260,14 @@ describe('CSV (criterio 14)', () => {
     const col = Object.fromEntries(COLUMNAS_PARTICIPANTES.map((c, i) => [c, fila!.split(',')[i]]));
     expect(col).toMatchObject({ codigo: e.codigo, aula: 'Enfermería A', brazo: 'experimental', dias_activos: '2', actividades_completadas: '3', retirado: 'false' });
     expect(texto).not.toContain('@');
+    expect(texto).not.toContain('Persona de prueba');
 
     const resEv = await getCsvEventos(new Request('http://x/api/export/eventos.csv?aulaId=exp', { headers: { Authorization: `Bearer ${p.token}` } }), { params: Promise.resolve({}) as never });
     const ev = (await resEv.text()).trim().split('\r\n');
     expect(ev[0]).toBe(COLUMNAS_EVENTOS.join(','));
     expect(ev.length).toBeGreaterThan(4);
     expect(ev.join('\n')).not.toContain('@');
+    expect(ev.join('\n')).not.toContain('Persona de prueba');
     const completar = ev.filter((l) => l.includes(',completar,'));
     expect(completar).toHaveLength(3);
     expect(completar[0]).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z,\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,G-/);

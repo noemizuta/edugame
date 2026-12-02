@@ -28,6 +28,7 @@ import {
   type AulaDoc,
   COL,
   type EncuentroDoc,
+  type IdentidadDoc,
   type EventoDoc,
   type EvidenciaDoc,
   type ProgresoDoc,
@@ -97,18 +98,27 @@ async function estudiantesDe(aulaId: string) {
   return r.docs.map((d) => ({ ...(d.data() as UsuarioDoc), uid: d.id }));
 }
 
-/** Tabla de PP1: código, equipo, XP (experimental), días activos, último acceso y semáforo. */
+/**
+ * Tabla de PP1: código, nombre de Google, equipo, XP (experimental), días activos,
+ * último acceso y semáforo. El nombre (decisión 12) sale de `identidades` y solo
+ * se muestra aquí, para contactar al estudiante: nunca en evidencias, ranking ni CSV.
+ */
 export async function participantesAula(u: Usuario, aulaId: string, ahora: Date) {
   const aula = await aulaPermitida(u, aulaId);
   const cfg = configJuego();
   const exp = aula.brazo === 'experimental';
-  const filas = (await estudiantesDe(aulaId))
+  const estudiantes = await estudiantesDe(aulaId);
+  const refsId = estudiantes.map((e) => db().collection(COL.identidades).doc(e.uid));
+  const identidades = refsId.length ? await db().getAll(...refsId) : [];
+  const nombreDe = new Map(identidades.map((s) => [s.id, (s.data() as IdentidadDoc | undefined)?.nombreGoogle ?? null]));
+  const filas = estudiantes
     .map((e) => {
       const s = semaforo(e.ultimoAcceso?.toDate() ?? null, ahora, cfg.semaforo);
       const plantilla = s.color === 'amarillo' ? cfg.reenganche.amarillo : s.color === 'rojo' ? cfg.reenganche.rojo : null;
       return {
         uid: e.uid,
         codigo: e.codigo ?? '',
+        nombre: nombreDe.get(e.uid) ?? null,
         equipo: exp ? e.equipo : null,
         xp: exp ? (e.xp ?? 0) : null,
         diasActivos: (e.diasActivos ?? []).length,

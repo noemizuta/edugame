@@ -297,9 +297,12 @@ describe('lecturas, podcast y evaluaciones', () => {
       enlaces: { o1: 'https://forms.example/o1?entry.1={codigo}', o2: null, satisfaccion: null, o3: null, servicioMedico: null },
     });
     const e = await estudianteEn('EXPE26');
+    // Decisión 13: con O1 pendiente, la tarjeta de Inicio lleva primero a O1.
+    expect((await yo(e.token)).semanal).toMatchObject({ titulo: 'Cuestionario inicial (O1)', enlace: '/actividad/eval-o1' });
     const v = (await get(getActividad, e.token, 'eval-o1')).datos.actividad;
     expect(v.enlace).toBe(`https://forms.example/o1?entry.1=${v.codigo}`);
     expect((await completar(e.token, 'eval-o1')).datos.xpOtorgado).toBe(10);
+    expect((await yo(e.token)).semanal.titulo).toBe('Misión 1 – Detectives del Antibiótico');
     expect((await completar(e.token, 'eval-o2')).datos.error).toBe('actividad_cerrada'); // O2 abre el día 7
   });
 

@@ -192,6 +192,12 @@ describe('validación de calendario.json', () => {
     expect(problemas(mis({ id: 'mision-pasalo' })).join()).toMatch(/ID repetido «mision-pasalo»/);
   });
 
+  it('decisión 12: el consentimiento 2.1 de calendario.json reemplaza al del kit y menciona el nombre en la lista del aula', () => {
+    const c = catalogo().config.consentimiento;
+    expect(c.version).toBe('2.1');
+    expect(c.texto).toMatch(/nombre de mi cuenta de Google junto a mi código, solo en la lista de mi aula/);
+  });
+
   it('rechaza ocultar algo que no existe, dejar un módulo vacío o una insignia que depende de algo oculto', () => {
     expect(problemas((f) => void (f.calendario.actividades['no-existe'] = { ocultar: true })).join()).toMatch(/no existe en modulos.json/);
     expect(problemas((f) => void (f.calendario.actividades['enc-2'] = { ocultar: true })).join()).toMatch(/encuentros se queda sin actividades/);

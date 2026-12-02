@@ -18,7 +18,7 @@ Sitio web educativo gamificado para un **estudio de investigación** de la Unive
 3. **Cuenta el primer intento**; la práctica no da puntos. Nunca hay puntos negativos.
 4. **Ranking solo por equipos** (promedio de XP), nunca individual.
 5. Las **respuestas correctas y la retroalimentación nunca se envían al navegador** antes de responder: valida en el servidor.
-6. **Anonimato:** fuera de `identidades`, solo el código `G-XXXXX`; nunca correos ni nombres en la interfaz ni en los CSV.
+6. **Anonimato:** fuera de `identidades`, solo el código `G-XXXXX`; nunca correos en la interfaz ni nombres o correos en los CSV. Única excepción (decisión 12): el nombre de la cuenta de Google se muestra junto al código en la tabla **Mi aula** del panel (promotor y admin), nunca junto a respuestas, evidencias ni en el ranking.
 7. Consentimiento antes de unirse a un aula. Máximo 30 por aula, equipos de 5 en el experimental.
 8. **Roles** (decisiones 6 y 8 de `docs/DECISIONES.md`): `estudiante` (por defecto), `promotor` (sus aulas, todas de un mismo grupo: experimental o control, nunca los dos) y `admin` (la primera cuenta que ingresa; asigna los roles). No hay rol `investigador`.
 9. **No inventes ni modifiques contenido científico.** Si algo falta o parece un error, pregunta.
