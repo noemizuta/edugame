@@ -14,6 +14,7 @@ import { GET as getParticipantes } from '@/app/api/panel/aulas/[aulaId]/particip
 import { GET as getEncuentros } from '@/app/api/panel/aulas/[aulaId]/encuentros/route';
 import { PUT as putEncuentro } from '@/app/api/panel/aulas/[aulaId]/encuentros/[encId]/route';
 import { PATCH as patchEquipo } from '@/app/api/panel/participantes/[uid]/equipo/route';
+import { POST as postQuitar } from '@/app/api/panel/participantes/[uid]/quitar/route';
 import { GET as getEvidencias } from '@/app/api/panel/evidencias/route';
 import { POST as postRevisar } from '@/app/api/panel/evidencias/[id]/route';
 import { GET as getCsvEventos } from '@/app/api/export/eventos.csv/route';
@@ -98,6 +99,42 @@ describe('semáforo y mensajes (criterio 12)', () => {
     const adm = await cuenta('admin');
     const rAdm = await GET(getParticipantes, adm.token, { params: { aulaId: 'exp' } });
     expect(rAdm.datos.participantes.find((x: { uid: string }) => x.uid === est[0]!.uid).nombre).toBe('Persona de prueba');
+  });
+});
+
+describe('quitar del aula (decisión 16)', () => {
+  it('el promotor de esa aula o el admin lo quitan; sale del aula y del equipo y conserva su progreso', async () => {
+    const p = await cuenta('promotor', ['exp']);
+    const otro = await cuenta('promotor', ['ctl']);
+    const e = await estudianteEn('EXPE26');
+    await llamar(postCompletar, { token: e.token, params: { id: 'lec-mitos' } });
+    const quitar = (token: string, uid: string) => llamar(postQuitar, { token, params: { uid } });
+
+    expect((await quitar(otro.token, e.uid)).status).toBe(403);
+    expect((await quitar(e.token, e.uid)).datos.error).toBe('rol_no_permitido');
+    const antes = (await db().collection(COL.aulas).doc('exp').get()).data()!;
+
+    const r = await quitar(p.token, e.uid);
+    expect(r.datos).toMatchObject({ quitado: e.uid, aulaId: 'exp' });
+    const u = (await db().collection(COL.usuarios).doc(e.uid).get()).data()!;
+    expect(u).toMatchObject({ aulaId: null, brazo: null, equipo: null });
+    expect(u.resumen['lec-mitos'].estado).toBe('completada');
+    const despues = (await db().collection(COL.aulas).doc('exp').get()).data()!;
+    expect(despues.inscritos).toBe(antes.inscritos - 1);
+    expect(despues.equipos[e.equipo!]).toBe(antes.equipos[e.equipo!] - 1);
+    const lista = await GET(getParticipantes, p.token, { params: { aulaId: 'exp' } });
+    expect(lista.datos.participantes.some((x: { uid: string }) => x.uid === e.uid)).toBe(false);
+    const ev = await db().collection(COL.eventos).where('tipo', '==', 'quitado_aula').get();
+    expect(ev.docs.map((d) => d.data())).toEqual([expect.objectContaining({ uid: e.uid, aulaId: 'exp' })]);
+    // Vuelve a «Unirse al aula» y puede unirse de nuevo.
+    expect((await GET(getYo, e.token)).datos).toMatchObject({ error: 'paso_pendiente', siguientePaso: '/unirse' });
+    expect((await llamar(postUnirse, { token: e.token, cuerpo: { codigo: 'EXPE26' } })).status).toBe(200);
+    expect((await quitar(p.token, e.uid)).status).toBe(200);
+    expect((await quitar(p.token, e.uid)).status).toBe(404); // ya no está en un aula
+
+    const adm = await cuenta('admin');
+    const e2 = await estudianteEn('CTRL26');
+    expect((await quitar(adm.token, e2.uid)).status).toBe(200);
   });
 });
 

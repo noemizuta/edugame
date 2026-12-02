@@ -78,12 +78,12 @@ describe('apertura en 1 semana (decisión 7, criterio 5)', () => {
     expect(d.dia).toBe(3);
     expect(d.fase).toBe('Día 3 de 7');
     const abiertos = d.modulos.filter((m: { estado: { tipo: string } }) => m.estado.tipo !== 'cerrado').map((m: { id: string }) => m.id);
-    expect(abiertos.sort()).toEqual(['botica', 'caso', 'conectar', 'encuentros', 'evaluaciones', 'lab', 'misiones', 'retos', 'voces']);
+    expect(abiertos.sort()).toEqual(['botica', 'caso', 'conectar', 'encuentros', 'evaluaciones', 'lab', 'misiones', 'retos']);
     expect(d.modulos.find((m: { id: string }) => m.id === 'misiones').estado.texto).toBe('3 pendientes');
     // Retos cuenta el microcaso dentro de su reto; el podcast sin enlace y las evaluaciones sin formulario no cuentan.
     expect(d.modulos.find((m: { id: string }) => m.id === 'retos').estado.texto).toBe('12 pendientes');
     expect(d.modulos.find((m: { id: string }) => m.id === 'retos').titulo).toBe('Retos');
-    expect(d.modulos.find((m: { id: string }) => m.id === 'voces').estado.tipo).toBe('abierto');
+    expect(d.modulos.find((m: { id: string }) => m.id === 'voces')).toBeUndefined(); // decisión 15
     expect(d.tarjetaSemana).toBe('Tu siguiente misión');
     expect(d.semanal.titulo).toBe('Misión 1 – Detectives del Antibiótico');
   });
@@ -287,9 +287,9 @@ describe('lecturas, podcast y evaluaciones', () => {
     expect((await get(getActividad, e.token, 'lec-mitos')).datos.actividad.completada).toBe(true);
   });
 
-  it('un podcast sin enlace no se puede marcar', async () => {
+  it('decisión 15: el podcast oculto no existe (404)', async () => {
     const e = await estudianteEn('EXPE26');
-    expect((await completar(e.token, 'pod-1')).datos.error).toBe('no_disponible');
+    expect((await completar(e.token, 'pod-1')).status).toBe(404);
   });
 
   it('evaluación: enlace con {codigo} reemplazado y +10 por «Ya lo respondí»', async () => {

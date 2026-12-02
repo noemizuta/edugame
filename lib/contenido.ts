@@ -218,6 +218,8 @@ export const CalendarioJson = z.strictObject({
     .record(
       Id,
       z.strictObject({
+        /** Decisión 15: oculta el módulo entero (para los dos brazos). */
+        ocultar: z.literal(true).optional(),
         titulo: Texto.optional(),
         tituloControl: Texto.optional(),
         descripcion: Texto.optional(),
@@ -367,7 +369,7 @@ export function construirCatalogo(fuentes: FuentesContenido): Catalogo {
   const conRetos = modulosJson.modulos.filter((m) => m._retos);
   if (conRetos.length !== 1) problemas.push('modulos.json: debe haber exactamente un módulo con "_retos": "retos.json"');
 
-  const modulos: Modulo[] = modulosJson.modulos.map(({ _retos, items, ...m }) => {
+  const todos: Modulo[] = modulosJson.modulos.map(({ _retos, items, ...m }) => {
     if (_retos && items.length > 0) problemas.push(`modulos.json → ${m.id}: el módulo de retos debe tener "items": []`);
     const propios: ActividadBase[] = items
       .filter((i) => !calendario.actividades[i.id]?.ocultar)
@@ -381,11 +383,14 @@ export function construirCatalogo(fuentes: FuentesContenido): Catalogo {
       .map((s) => ({ id: s.id, tipo: 'evaluacion' as const, semana: 18, titulo: s.titulo, enlaceConfig: s.enlaceConfig, dia: s.dia }));
     const conDia: Actividad[] = [...(_retos ? itemsRetos : [...propios, ...misionesExtra]).map((a) => ({ ...a, dia: diaDe(a.id) })), ...extra];
     const dia = conDia.length ? Math.min(...conDia.map((a) => a.dia)) : 1;
-    return { ...m, ...calendario.modulos[m.id], items: conDia, dia };
+    const { ocultar: _ocultar, ...ajustes } = calendario.modulos[m.id] ?? {};
+    return { ...m, ...ajustes, items: conDia, dia };
   });
   for (const id of Object.keys(calendario.modulos)) {
-    if (!modulos.some((m) => m.id === id)) problemas.push(`calendario.json → modulos.${id}: el módulo no existe`);
+    if (!todos.some((m) => m.id === id)) problemas.push(`calendario.json → modulos.${id}: el módulo no existe`);
   }
+  // Un módulo oculto (decisión 15) desaparece con todas sus actividades.
+  const modulos = todos.filter((m) => !calendario.modulos[m.id]?.ocultar);
   const delKit = new Set(modulosJson.modulos.flatMap((m) => m.items.map((i) => i.id)));
   for (const [id, a] of Object.entries(calendario.actividades)) {
     if (!delKit.has(id)) problemas.push(`calendario.json → actividades.${id}: la actividad no existe en modulos.json`);

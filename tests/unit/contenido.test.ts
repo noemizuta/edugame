@@ -44,9 +44,11 @@ describe('contenidos del kit', () => {
     }
   });
 
-  it('tiene 9 módulos, 12 retos con su microcaso y 10 casos en la Misión 1', () => {
+  it('tiene 8 módulos (Voces de la RAM oculto, decisión 15), 12 retos con su microcaso y 10 casos en la Misión 1', () => {
     const c = catalogo();
-    expect(c.modulos).toHaveLength(9);
+    expect(c.modulos).toHaveLength(8);
+    expect(c.modulos.some((m) => m.id === 'voces')).toBe(false);
+    expect(c.actividades.has('pod-1')).toBe(false);
     const retos = c.modulos.find((m) => m.id === 'retos')!;
     expect(retos.items.filter((a) => a.tipo === 'reto').map((a) => a.id)).toEqual(
       Array.from({ length: 12 }, (_, i) => `reto-s${i + 5}`),
@@ -196,6 +198,11 @@ describe('validación de calendario.json', () => {
     const c = catalogo().config.consentimiento;
     expect(c.version).toBe('2.1');
     expect(c.texto).toMatch(/nombre de mi cuenta de Google junto a mi código, solo en la lista de mi aula/);
+  });
+
+  it('decisión 15: un módulo oculto desaparece para los dos brazos; uno inexistente se rechaza', () => {
+    for (const brazo of ['experimental', 'control'] as const) expect(modulosDelBrazo(brazo).map((m) => m.id)).not.toContain('voces');
+    expect(problemas((f) => void (f.calendario.modulos['no-existe'] = { ocultar: true })).join()).toMatch(/modulos.no-existe: el módulo no existe/);
   });
 
   it('rechaza ocultar algo que no existe, dejar un módulo vacío o una insignia que depende de algo oculto', () => {

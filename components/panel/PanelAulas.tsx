@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useSesion } from '@/components/Sesion';
 import { Aviso, Boton, Cargando, Contenedor, Tarjeta } from '@/components/ui';
 import { ErrorCliente, llamar } from '@/lib/cliente-api';
@@ -154,9 +154,28 @@ function Pestanas({ aula, propia }: { aula: AulaPanel; propia: boolean }) {
 // ───────────────────────── PP1 Mi aula ─────────────────────────
 
 function MiAula({ aula }: { aula: AulaPanel }) {
-  const { datos, error } = useDatos<DatosParticipantes>(`/api/panel/aulas/${aula.id}/participantes`);
+  const { datos, error, recargar } = useDatos<DatosParticipantes>(`/api/panel/aulas/${aula.id}/participantes`);
   const [copiado, setCopiado] = useState<string | null>(null);
   const exp = aula.brazo === 'experimental';
+  // Decisión 16: quitar a un estudiante del aula, con confirmación en la misma fila.
+  const [aQuitar, setAQuitar] = useState<string | null>(null);
+  const [quitando, setQuitando] = useState(false);
+  const [avisoQuitar, setAvisoQuitar] = useState<{ tono: 'verde' | 'rojo'; texto: string } | null>(null);
+
+  async function quitar(uid: string, codigo: string) {
+    setQuitando(true);
+    setAvisoQuitar(null);
+    try {
+      await llamar(`/api/panel/participantes/${uid}/quitar`, { metodo: 'POST' });
+      setAQuitar(null);
+      setAvisoQuitar({ tono: 'verde', texto: `${codigo} ya no está en el aula.` });
+      recargar();
+    } catch (x) {
+      setAvisoQuitar({ tono: 'rojo', texto: err(x) });
+    } finally {
+      setQuitando(false);
+    }
+  }
 
   const copiarYMarcar = async (clave: string, texto: string) => {
     if (await copiar(texto)) {
@@ -221,6 +240,11 @@ function MiAula({ aula }: { aula: AulaPanel }) {
             ))}
           </ul>
 
+          {avisoQuitar && (
+            <div className="mt-4">
+              <Aviso tono={avisoQuitar.tono}>{avisoQuitar.texto}</Aviso>
+            </div>
+          )}
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[42rem] text-left text-sm">
               <caption className="sr-only">Participantes del aula</caption>
@@ -246,7 +270,8 @@ function MiAula({ aula }: { aula: AulaPanel }) {
                   </tr>
                 )}
                 {datos.participantes.map((p) => (
-                  <tr key={p.uid} className={`border-b border-tinta/10 ${p.retirado ? 'opacity-50' : ''}`}>
+                  <Fragment key={p.uid}>
+                  <tr className={`border-b border-tinta/10 ${p.retirado ? 'opacity-50' : ''}`}>
                     <td className="py-2 pr-2 font-mono">
                       {p.codigo}
                       {p.retirado && <span className="ml-1 font-sans text-xs">(retirado)</span>}
@@ -269,8 +294,48 @@ function MiAula({ aula }: { aula: AulaPanel }) {
                           {copiado === p.uid ? 'Copiado ✓' : 'Copiar mensaje'}
                         </button>
                       )}
+                      <button
+                        type="button"
+                        title="Quitar del aula"
+                        aria-label={`Quitar del aula a ${p.codigo}`}
+                        aria-expanded={aQuitar === p.uid}
+                        className="ml-1 inline-flex size-11 items-center justify-center rounded-full text-tinta/60 hover:bg-red-50 hover:text-rojo focus-visible:bg-red-50 focus-visible:text-rojo"
+                        onClick={() => {
+                          setAvisoQuitar(null);
+                          setAQuitar(aQuitar === p.uid ? null : p.uid);
+                        }}
+                      >
+                        <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="9" cy="8" r="4" />
+                          <path d="M2 21v-1a7 7 0 0 1 14 0v1" />
+                          <path d="M17 11h5" />
+                        </svg>
+                      </button>
                     </td>
                   </tr>
+                  {aQuitar === p.uid && (
+                    <tr className="border-b border-tinta/10 bg-red-50">
+                      <td colSpan={7} className="p-3">
+                        <p className="font-semibold">
+                          ¿Quitar a {p.codigo}
+                          {p.nombre ? ` (${p.nombre})` : ''} del aula?
+                        </p>
+                        <p className="mt-1 text-tinta/80">
+                          Sale del aula{exp ? ' y de su equipo' : ''}, y deja de aparecer en el ranking y en los CSV del aula. Su progreso
+                          se conserva y podrá volver a unirse con un código de aula.
+                        </p>
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Boton variante="claro" className="!border-tinta/30 !py-2 text-sm !text-tinta" onClick={() => setAQuitar(null)}>
+                            Cancelar
+                          </Boton>
+                          <Boton variante="rosa" className="!py-2 text-sm" disabled={quitando} onClick={() => void quitar(p.uid, p.codigo)}>
+                            Sí, quitar del aula
+                          </Boton>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>

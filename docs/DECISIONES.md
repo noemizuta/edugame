@@ -123,6 +123,22 @@ Pedido por la administradora del estudio. Antes solo se podían desactivar.
 - **Qué borra:** el aula, sus encuentros y su código de unión, y la quita de `aulasPromotor` de los promotores que la tenían. **No** borra eventos pasados.
 - **Registro:** evento `aula_eliminada` con el nombre, el grupo y quién la eliminó.
 
+## Decisión 15 · Se oculta «Voces de la RAM» (2026-12-01)
+Decidido por la administradora del estudio: por ahora no se usará el podcast.
+
+- `content/calendario.json` → `modulos.voces.ocultar: true`. El módulo desaparece con sus 3 episodios (`pod-1` a `pod-3`) en los **dos brazos**, para que el control y el experimental sigan recibiendo el mismo contenido. Pedirlos por URL da 404.
+- `calendario.json` → `modulos` admite ahora `ocultar` para un módulo entero; no se toca `modulos.json` del kit. Para volver a mostrarlo, basta con quitar esa línea (y cargar los enlaces de los episodios).
+- Se deja de poder ganar los +5 XP por episodio; ninguna insignia dependía del podcast.
+
+## Decisión 16 · El promotor o el admin pueden quitar a un estudiante del aula (2026-12-01)
+Pedido por la administradora del estudio (por ejemplo, alguien que se unió al aula equivocada o que no es de esa sección).
+
+- **Quién:** el promotor de esa aula o el admin (`POST /api/panel/participantes/{uid}/quitar`). Un promotor de otra aula recibe 403.
+- **Interfaz:** en **Mi aula**, cada fila tiene un ícono de «persona con un menos» (botón de 44 px con `aria-label` «Quitar del aula a G-XXXXX»). Al tocarlo se abre, debajo de esa misma fila, una confirmación con el código y el nombre y qué pasará; hay que tocar «Sí, quitar del aula». Después aparece «G-XXXXX ya no está en el aula».
+- **Qué pasa:** el estudiante sale del aula y de su equipo (se descuentan `inscritos` y el contador del equipo), deja de aparecer en la tabla, el ranking y los CSV del aula, y la próxima vez que entra ve «Unirse al aula». **Su progreso y sus eventos se conservan.** Queda el evento `quitado_aula` (aula y quién lo quitó).
+- **Diferencia con «Marcar como retirado»** (solo admin): el retirado ya no puede usar la app; al quitado del aula solo se le saca del aula y puede volver a unirse con un código.
+- **Cuidado:** si después se une a un aula del **otro grupo**, lleva consigo el progreso que hizo en el primero. Si eso pasa, conviene que el admin lo revise o lo marque como retirado.
+
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.
 - `m1-c10` menciona la «Misión Guardianes en Red», pero en `modulos.json` la misión se llama «Campaña del equipo» (`mision-campana`).

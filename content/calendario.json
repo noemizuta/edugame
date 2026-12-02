@@ -1,5 +1,5 @@
 {
-  "_nota": "Calendario del estudio (decisión 7 de docs/DECISIONES.md): el estudio dura 1 semana y se cuenta por DÍAS desde aula.fechaInicio (día 1, fecha de Lima). Todo el contenido se abre el día 1; 'aperturas' indica las actividades que se abren otro día. Este archivo también ajusta los textos y las reglas de config-juego.json que dependían de las semanas, sin tocar los archivos originales del kit. 'actividades' oculta actividades del kit o cambia su título (decisión 10: queda un solo encuentro en vivo, el de Una Salud; decisión 11: se oculta la Campaña del equipo). 'misiones' agrega misiones de campo que no están en el kit (decisión 11: Detector de mitos).'seguimiento' agrega evaluaciones que no están en el kit y que se abren después de la semana (decisión 9: O4, solo prácticas, 30 días después de O3; para 90 días, cambia 'dia' a 97 y ajusta las fases). El equipo de investigación puede cambiar estos valores.",
+  "_nota": "Calendario del estudio (decisión 7 de docs/DECISIONES.md): el estudio dura 1 semana y se cuenta por DÍAS desde aula.fechaInicio (día 1, fecha de Lima). Todo el contenido se abre el día 1; 'aperturas' indica las actividades que se abren otro día. Este archivo también ajusta los textos y las reglas de config-juego.json que dependían de las semanas, sin tocar los archivos originales del kit. 'actividades' oculta actividades del kit o cambia su título (decisión 10: queda un solo encuentro en vivo, el de Una Salud; decisión 11: se oculta la Campaña del equipo). 'modulos' puede ocultar un módulo entero (decisión 15: Voces de la RAM). 'misiones' agrega misiones de campo que no están en el kit (decisión 11: Detector de mitos).'seguimiento' agrega evaluaciones que no están en el kit y que se abren después de la semana (decisión 9: O4, solo prácticas, 30 días después de O3; para 90 días, cambia 'dia' a 97 y ajusta las fases). El equipo de investigación puede cambiar estos valores.",
   "duracionDias": 7,
   "aperturas": {
     "eval-o2": 7,
@@ -74,6 +74,7 @@
     "caso": {
       "descripcion": "La historia del brote, capítulo a capítulo."
     },
+    "voces": { "ocultar": true },
     "encuentros": {
       "titulo": "Encuentro en vivo",
       "descripcion": "Un encuentro virtual de 45 min. Ingresa el código que da tu promotor."

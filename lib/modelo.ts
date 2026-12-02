@@ -141,6 +141,7 @@ export const TIPOS_EVENTO = [
   'consulta_identidad',
   'rol_cambiado',
   'aula_eliminada',
+  'quitado_aula',
 ] as const;
 export type TipoEvento = (typeof TIPOS_EVENTO)[number];
 

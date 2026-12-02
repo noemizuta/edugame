@@ -175,6 +175,39 @@ export async function cambiarEquipo(u: Usuario, uid: string, equipo: Equipo, aho
   });
 }
 
+/**
+ * Decisión 16: el promotor (en sus aulas) o el admin quita a un estudiante del
+ * aula. Sale del aula y de su equipo (se descuentan `inscritos` y el equipo),
+ * deja de figurar en el ranking y en las exportaciones del aula, y vuelve a la
+ * pantalla «Unirse al aula». Su progreso y sus eventos se conservan. Queda el
+ * evento `quitado_aula`.
+ */
+export async function quitarDelAula(u: Usuario, uid: string, ahora: Date) {
+  return db().runTransaction(async (tx) => {
+    const sU = await tx.get(refUsuario(uid));
+    if (!sU.exists) throw new ErrorApi(404, 'usuario_no_encontrado');
+    const e = sU.data() as UsuarioDoc;
+    if (e.rol !== 'estudiante' || !e.aulaId) throw new ErrorApi(404, 'usuario_no_encontrado');
+    if (!puedeOperarAula(u, e.aulaId)) throw new ErrorApi(403, 'aula_no_permitida');
+    const refAula = db().collection(COL.aulas).doc(e.aulaId);
+    const sA = await tx.get(refAula);
+    const aula = sA.exists ? (sA.data() as AulaDoc) : null;
+
+    tx.update(refUsuario(uid), { aulaId: null, brazo: null, equipo: null });
+    if (aula) {
+      tx.update(refAula, {
+        inscritos: FieldValue.increment(-1),
+        ...(e.equipo ? { [`equipos.${e.equipo}`]: FieldValue.increment(-1) } : {}),
+      });
+    }
+    agregarEvento(
+      tx,
+      nuevoEvento(uid, e, aula, 'quitado_aula', ahora, { detalle: `${aula?.nombre ?? e.aulaId} · por ${codigoPersonal(u)}` }),
+    );
+    return { quitado: uid, aulaId: e.aulaId };
+  });
+}
+
 // ───────────────────────── Evidencias (PP3) ─────────────────────────
 
 function misionDe(id: string) {
