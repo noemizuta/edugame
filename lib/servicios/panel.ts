@@ -36,6 +36,7 @@ import {
 } from '../modelo';
 import { agregarEvento, nuevoEvento } from './eventos';
 import { hashCodigoAsistencia } from './participante';
+import { detalleReinicio, leerAvance, salirYReiniciar } from './reinicio';
 
 type Aula = AulaDoc & { id: string };
 
@@ -179,8 +180,8 @@ export async function cambiarEquipo(u: Usuario, uid: string, equipo: Equipo, aho
  * Decisión 16: el promotor (en sus aulas) o el admin quita a un estudiante del
  * aula. Sale del aula y de su equipo (se descuentan `inscritos` y el equipo),
  * deja de figurar en el ranking y en las exportaciones del aula, y vuelve a la
- * pantalla «Unirse al aula». Su progreso y sus eventos se conservan. Queda el
- * evento `quitado_aula`.
+ * pantalla «Unirse al aula». Su avance se reinicia, igual que al salir por su
+ * cuenta (ver reinicio.ts); sus eventos se conservan. Queda el evento `quitado_aula`.
  */
 export async function quitarDelAula(u: Usuario, uid: string, ahora: Date) {
   return db().runTransaction(async (tx) => {
@@ -190,10 +191,10 @@ export async function quitarDelAula(u: Usuario, uid: string, ahora: Date) {
     if (e.rol !== 'estudiante' || !e.aulaId) throw new ErrorApi(404, 'usuario_no_encontrado');
     if (!puedeOperarAula(u, e.aulaId)) throw new ErrorApi(403, 'aula_no_permitida');
     const refAula = db().collection(COL.aulas).doc(e.aulaId);
-    const sA = await tx.get(refAula);
+    const [sA, leido] = await Promise.all([tx.get(refAula), leerAvance(tx, uid)]);
     const aula = sA.exists ? (sA.data() as AulaDoc) : null;
 
-    tx.update(refUsuario(uid), { aulaId: null, brazo: null, equipo: null });
+    salirYReiniciar(tx, uid, leido);
     if (aula) {
       tx.update(refAula, {
         inscritos: FieldValue.increment(-1),
@@ -202,7 +203,9 @@ export async function quitarDelAula(u: Usuario, uid: string, ahora: Date) {
     }
     agregarEvento(
       tx,
-      nuevoEvento(uid, e, aula, 'quitado_aula', ahora, { detalle: `${aula?.nombre ?? e.aulaId} · por ${codigoPersonal(u)}` }),
+      nuevoEvento(uid, e, aula, 'quitado_aula', ahora, {
+        detalle: `${aula?.nombre ?? e.aulaId} · por ${codigoPersonal(u)} · ${detalleReinicio(e.xp ?? 0, leido)}`,
+      }),
     );
     return { quitado: uid, aulaId: e.aulaId };
   });

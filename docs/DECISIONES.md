@@ -135,9 +135,9 @@ Pedido por la administradora del estudio (por ejemplo, alguien que se unió al a
 
 - **Quién:** el promotor de esa aula o el admin (`POST /api/panel/participantes/{uid}/quitar`). Un promotor de otra aula recibe 403.
 - **Interfaz:** en **Mi aula**, cada fila tiene un ícono de «persona con un menos» (botón de 44 px con `aria-label` «Quitar del aula a G-XXXXX»). Al tocarlo se abre, debajo de esa misma fila, una confirmación con el código y el nombre y qué pasará; hay que tocar «Sí, quitar del aula». Después aparece «G-XXXXX ya no está en el aula».
-- **Qué pasa:** el estudiante sale del aula y de su equipo (se descuentan `inscritos` y el contador del equipo), deja de aparecer en la tabla, el ranking y los CSV del aula, y la próxima vez que entra ve «Unirse al aula». **Su progreso y sus eventos se conservan.** Queda el evento `quitado_aula` (aula y quién lo quitó).
+- **Qué pasa:** el estudiante sale del aula y de su equipo (se descuentan `inscritos` y el contador del equipo), deja de aparecer en la tabla, el ranking y los CSV del aula, y la próxima vez que entra ve «Unirse al aula». **Su avance se reinicia** (actualizado el 2026-12-04, igual que en la decisión 18: XP, resumen, días, progreso de cada actividad y evidencias pendientes; `lib/servicios/reinicio.ts`); sus eventos se conservan. La confirmación del panel lo advierte. Queda el evento `quitado_aula` (aula, quién lo quitó y qué se reinició).
 - **Diferencia con «Marcar como retirado»** (solo admin): el retirado ya no puede usar la app; al quitado del aula solo se le saca del aula y puede volver a unirse con un código.
-- **Cuidado:** si después se une a un aula del **otro grupo**, lleva consigo el progreso que hizo en el primero. Si eso pasa, conviene que el admin lo revise o lo marque como retirado.
+- **Si se une a otra aula** (incluso del otro grupo), empieza de cero. En `eventos.csv` sus eventos anteriores siguen con el aula vieja: conviene contar solo lo que hizo después de `quitado_aula`.
 
 ## Decisión 17 · Código G del personal y promotor de cada aula (2026-12-01)
 Pedido por la administradora del estudio.
@@ -153,7 +153,7 @@ Pedido por la administradora del estudio: si alguien se unió al aula equivocada
 - **Qué pasa:** `POST /api/aulas/salir` (solo estudiantes con aula). Sale del aula y de su equipo (se descuentan `inscritos` y el equipo) y la app lo lleva a «Unirse al aula», donde puede usar otro código.
 - **Empieza de cero** (pedido de la administradora, 2026-12-04): se reinician `xp`, `resumen`, `diasActivos` y `diasConReto`, y se borran sus documentos `progreso/{uid}/actividades/*` (incluida la Misión 1) y sus evidencias **pendientes**. Así, en la nueva aula no lleva XP, insignias, racha ni actividades hechas en la anterior. Se conservan su código G, su consentimiento, su avatar, las evidencias ya revisadas y **todos los eventos** (el historial del estudio).
 - **Registro:** evento `salir_aula` con el aula y lo que se reinició (por ejemplo, «avance reiniciado: 85 XP, 6 actividades, 1 evidencias pendientes»). En `eventos.csv`, los eventos anteriores a ese siguen con el aula vieja: para el análisis, conviene tratar a ese estudiante por separado o contar solo lo que hizo después de `salir_aula`.
-- **Quitar del aula (decisión 16) no reinicia el avance:** solo lo hace la salida por cuenta propia.
+- **Quitar del aula (decisión 16) también reinicia el avance**, con la misma función (`lib/servicios/reinicio.ts`).
 
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.

@@ -327,8 +327,9 @@ function MiAula({ aula }: { aula: AulaPanel }) {
                           {p.nombre ? ` (${p.nombre})` : ''} del aula?
                         </p>
                         <p className="mt-1 text-tinta/80">
-                          Sale del aula{exp ? ' y de su equipo' : ''}, y deja de aparecer en el ranking y en los CSV del aula. Su progreso
-                          se conserva y podrá volver a unirse con un código de aula.
+                          Sale del aula{exp ? ' y de su equipo' : ''}, y deja de aparecer en el ranking y en los CSV del aula.{' '}
+                          <strong>Su avance se borra</strong> ({exp ? 'XP, insignias, racha y ' : ''}actividades completadas): si vuelve a
+                          unirse con un código, empieza de cero. No se puede deshacer.
                         </p>
                         <div className="mt-2 flex flex-wrap gap-2">
                           <Boton variante="claro" className="!border-tinta/30 !py-2 text-sm !text-tinta" onClick={() => setAQuitar(null)}>

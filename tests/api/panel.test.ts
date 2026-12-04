@@ -107,7 +107,7 @@ describe('semáforo y mensajes (criterio 12)', () => {
 });
 
 describe('quitar del aula (decisión 16)', () => {
-  it('el promotor de esa aula o el admin lo quitan; sale del aula y del equipo y conserva su progreso', async () => {
+  it('el promotor de esa aula o el admin lo quitan; sale del aula y del equipo y su avance se reinicia', async () => {
     const p = await cuenta('promotor', ['exp']);
     const otro = await cuenta('promotor', ['ctl']);
     const e = await estudianteEn('EXPE26');
@@ -121,8 +121,8 @@ describe('quitar del aula (decisión 16)', () => {
     const r = await quitar(p.token, e.uid);
     expect(r.datos).toMatchObject({ quitado: e.uid, aulaId: 'exp' });
     const u = (await db().collection(COL.usuarios).doc(e.uid).get()).data()!;
-    expect(u).toMatchObject({ aulaId: null, brazo: null, equipo: null });
-    expect(u.resumen['lec-mitos'].estado).toBe('completada');
+    expect(u).toMatchObject({ aulaId: null, brazo: null, equipo: null, xp: 0, resumen: {}, diasActivos: [], diasConReto: [] });
+    expect((await db().collection(COL.progreso).doc(e.uid).collection(COL.actividades).get()).empty).toBe(true);
     const despues = (await db().collection(COL.aulas).doc('exp').get()).data()!;
     expect(despues.inscritos).toBe(antes.inscritos - 1);
     expect(despues.equipos[e.equipo!]).toBe(antes.equipos[e.equipo!] - 1);
