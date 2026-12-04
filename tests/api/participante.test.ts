@@ -122,26 +122,38 @@ describe('apertura en 1 semana (decisión 7, criterio 5)', () => {
 });
 
 describe('salir del aula (decisión 18)', () => {
-  it('el estudiante sale, conserva su progreso y puede unirse a otra aula con su código', async () => {
+  it('el estudiante sale, su avance se reinicia y puede unirse a otra aula con su código', async () => {
     const e = await estudianteEn('EXPE26');
     await completar(e.token, 'lec-mitos');
+    const botiquin = { hayAntibioticos: 'Sí', cuantos: 2, accion: 'Pregunté cómo desecharlos', comentario: 'Aprendí algo.' };
+    expect((await llamar(postEvidencia, { token: e.token, cuerpo: { misionId: 'mision-botiquin', campos: botiquin } })).status).toBe(200);
+    await db().collection(COL.usuarios).doc(e.uid).update({ xp: 85 });
+    const progresoAntes = await db().collection(COL.progreso).doc(e.uid).collection(COL.actividades).get();
+    expect(progresoAntes.size).toBeGreaterThan(0);
     const antes = (await db().collection(COL.aulas).doc('exp').get()).data()!;
 
     const r = await llamar(postSalir, { token: e.token });
     expect(r.datos).toMatchObject({ siguientePaso: '/unirse' });
     const u = (await db().collection(COL.usuarios).doc(e.uid).get()).data()!;
-    expect(u).toMatchObject({ aulaId: null, brazo: null, equipo: null });
-    expect(u.resumen['lec-mitos'].estado).toBe('completada');
+    expect(u).toMatchObject({ aulaId: null, brazo: null, equipo: null, xp: 0, resumen: {}, diasActivos: [], diasConReto: [] });
+    expect(u.codigo).toMatch(/^G-/); // conserva su código, consentimiento y avatar
+    expect(u.consentimiento).not.toBeNull();
+    expect(u.avatar).toBe(configJuego().avatares[0]);
+    expect((await db().collection(COL.progreso).doc(e.uid).collection(COL.actividades).get()).empty).toBe(true);
+    expect((await db().collection(COL.evidencias).where('uid', '==', e.uid).get()).empty).toBe(true);
     const despues = (await db().collection(COL.aulas).doc('exp').get()).data()!;
     expect(despues.inscritos).toBe(antes.inscritos - 1);
     expect(despues.equipos[e.equipo!]).toBe(antes.equipos[e.equipo!] - 1);
     const ev = (await db().collection(COL.eventos).where('tipo', '==', 'salir_aula').get()).docs.map((d) => d.data());
     expect(ev).toEqual([expect.objectContaining({ uid: e.uid, aulaId: 'exp' })]);
+    expect(ev[0]!.detalle).toContain('avance reiniciado: 85 XP');
 
     // Sin aula ya no puede volver a salir, y vuelve a «Unirse al aula».
     expect((await llamar(postSalir, { token: e.token })).datos).toMatchObject({ error: 'paso_pendiente', siguientePaso: '/unirse' });
     const otra = await llamar(postUnirse, { token: e.token, cuerpo: { codigo: 'CTRL26' } });
     expect(otra.datos).toMatchObject({ aula: { id: 'ctl', brazo: 'control' }, siguientePaso: '/bienvenida-aula' });
+    // En la nueva aula empieza de cero: la lectura vuelve a estar pendiente.
+    expect((await get(getActividad, e.token, 'lec-mitos')).datos.actividad.completada).toBe(false);
   });
 });
 

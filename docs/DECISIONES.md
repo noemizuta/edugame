@@ -149,9 +149,11 @@ Pedido por la administradora del estudio.
 ## Decisión 18 · El estudiante puede salir de su aula (2026-12-04)
 Pedido por la administradora del estudio: si alguien se unió al aula equivocada, puede corregirlo sin ayuda.
 
-- **Dónde:** en **Perfil**, tarjeta «Tu aula», botón «🚪 Salir de esta aula» (borde rojo). Al tocarlo aparece, en la misma tarjeta, la confirmación «¿Seguro que quieres salir de {aula}?» con lo que pasará (dejas el aula y tu equipo; tu progreso se guarda; para volver necesitas un código) y los botones «Cancelar» y «Sí, salir del aula». No aparece en la vista previa del admin.
-- **Qué pasa:** `POST /api/aulas/salir` (solo estudiantes con aula). Sale del aula y de su equipo (se descuentan `inscritos` y el equipo), queda el evento `salir_aula` y la app lo lleva a «Unirse al aula», donde puede usar otro código. **Su progreso y sus eventos se conservan.**
-- **Mismo cuidado que en la decisión 16:** si se une a un aula del **otro grupo**, lleva su progreso anterior. El evento `salir_aula` permite detectarlo en `eventos.csv`.
+- **Dónde:** en **Perfil**, tarjeta «Tu aula», botón «🚪 Salir de esta aula» (borde rojo). Al tocarlo aparece, en la misma tarjeta, la confirmación «¿Seguro que quieres salir de {aula}?» con lo que pasará (dejas el aula y tu equipo; **tu avance se borra y empiezas de cero**, sin poder deshacerlo; para volver necesitas un código) y los botones «Cancelar» y «Sí, salir del aula». No aparece en la vista previa del admin.
+- **Qué pasa:** `POST /api/aulas/salir` (solo estudiantes con aula). Sale del aula y de su equipo (se descuentan `inscritos` y el equipo) y la app lo lleva a «Unirse al aula», donde puede usar otro código.
+- **Empieza de cero** (pedido de la administradora, 2026-12-04): se reinician `xp`, `resumen`, `diasActivos` y `diasConReto`, y se borran sus documentos `progreso/{uid}/actividades/*` (incluida la Misión 1) y sus evidencias **pendientes**. Así, en la nueva aula no lleva XP, insignias, racha ni actividades hechas en la anterior. Se conservan su código G, su consentimiento, su avatar, las evidencias ya revisadas y **todos los eventos** (el historial del estudio).
+- **Registro:** evento `salir_aula` con el aula y lo que se reinició (por ejemplo, «avance reiniciado: 85 XP, 6 actividades, 1 evidencias pendientes»). En `eventos.csv`, los eventos anteriores a ese siguen con el aula vieja: para el análisis, conviene tratar a ese estudiante por separado o contar solo lo que hizo después de `salir_aula`.
+- **Quitar del aula (decisión 16) no reinicia el avance:** solo lo hace la salida por cuenta propia.
 
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.

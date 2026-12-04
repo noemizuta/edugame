@@ -223,25 +223,48 @@ export async function unirseAula(usuario: Usuario, codigoEscrito: string, ahora:
 /**
  * Decisión 18: el estudiante sale de su aula por su cuenta (desde Perfil, con
  * confirmación). Sale del aula y de su equipo (se descuentan `inscritos` y el
- * equipo) y vuelve a «Unirse al aula», donde puede usar otro código. Su
- * progreso y sus eventos se conservan. Queda el evento `salir_aula`.
+ * equipo) y vuelve a «Unirse al aula», donde puede usar otro código.
+ * Su avance se reinicia (empieza de cero en la nueva aula): XP, resumen, días
+ * activos y de racha, el progreso de cada actividad y sus evidencias pendientes.
+ * Se conservan su código G, su consentimiento, su avatar y los eventos (el
+ * historial del estudio). Queda el evento `salir_aula`.
  */
 export async function salirDelAula(usuario: Usuario, ahora: Date) {
-  return db().runTransaction(async (tx) => {
+  const f = db();
+  return f.runTransaction(async (tx) => {
     const snapU = await tx.get(refUsuario(usuario.uid));
     const u = snapU.data() as UsuarioDoc;
     if (!u.aulaId) throw new ErrorApi(409, 'sin_aula');
-    const snapA = await tx.get(refAula(u.aulaId));
+    const [snapA, progreso, pendientes] = await Promise.all([
+      tx.get(refAula(u.aulaId)),
+      tx.get(f.collection(COL.progreso).doc(usuario.uid).collection(COL.actividades)),
+      tx.get(f.collection(COL.evidencias).where('uid', '==', usuario.uid).where('estado', '==', 'pendiente')),
+    ]);
     const aula = snapA.exists ? (snapA.data() as AulaDoc) : null;
 
-    tx.update(refUsuario(usuario.uid), { aulaId: null, brazo: null, equipo: null });
+    tx.update(refUsuario(usuario.uid), {
+      aulaId: null,
+      brazo: null,
+      equipo: null,
+      xp: 0,
+      resumen: {},
+      diasActivos: [],
+      diasConReto: [],
+    });
+    for (const p of progreso.docs) tx.delete(p.ref);
+    for (const ev of pendientes.docs) tx.delete(ev.ref);
     if (aula) {
       tx.update(refAula(u.aulaId), {
         inscritos: FieldValue.increment(-1),
         ...(u.equipo ? { [`equipos.${u.equipo}`]: FieldValue.increment(-1) } : {}),
       });
     }
-    agregarEvento(tx, nuevoEvento(usuario.uid, u, aula, 'salir_aula', ahora, { detalle: aula?.nombre ?? u.aulaId }));
+    agregarEvento(
+      tx,
+      nuevoEvento(usuario.uid, u, aula, 'salir_aula', ahora, {
+        detalle: `${aula?.nombre ?? u.aulaId} · avance reiniciado: ${u.xp ?? 0} XP, ${progreso.size} actividades, ${pendientes.size} evidencias pendientes`,
+      }),
+    );
     return { siguientePaso: '/unirse' as Paso };
   });
 }

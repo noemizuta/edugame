@@ -149,7 +149,7 @@ function SalirDelAula({ aula, conEquipo }: { aula: string; conEquipo: boolean })
       <h2 className="text-lg font-extrabold">Tu aula</h2>
       <p className="mt-1 text-sm">
         Estás en <strong>{aula}</strong>. Si te uniste a un aula que no es la tuya, puedes salir y unirte a la correcta con el código que te
-        dé tu promotor.
+        dé tu promotor. Al salir, empiezas de cero.
       </p>
       {!confirmar ? (
         <Boton variante="claro" className="mt-3 !border-rojo/50 !text-rojo" onClick={() => setConfirmar(true)}>
@@ -162,7 +162,10 @@ function SalirDelAula({ aula, conEquipo }: { aula: string; conEquipo: boolean })
           </p>
           <ul className="mt-1 list-disc pl-5">
             <li>Dejarás de estar en esta aula{conEquipo ? ' y en tu equipo' : ''}.</li>
-            <li>Tu progreso se guarda.</li>
+            <li>
+              <strong>Tu avance se borra y empiezas de cero:</strong>{' '}
+              {conEquipo ? 'XP, rango, racha, insignias y actividades completadas.' : 'las actividades completadas.'} No se puede deshacer.
+            </li>
             <li>Para volver a un aula necesitarás el código que te dé tu promotor.</li>
           </ul>
           {error && (
