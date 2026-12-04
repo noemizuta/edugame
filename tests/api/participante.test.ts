@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { POST as postSesion } from '@/app/api/sesion/route';
 import { POST as postConsentimiento } from '@/app/api/consentimiento/route';
 import { POST as postUnirse } from '@/app/api/aulas/unirse/route';
+import { POST as postSalir } from '@/app/api/aulas/salir/route';
 import { PATCH as patchPerfil } from '@/app/api/perfil/route';
 import { GET as getYo } from '@/app/api/yo/route';
 import { GET as getModulo } from '@/app/api/modulos/[id]/route';
@@ -117,6 +118,30 @@ describe('apertura en 1 semana (decisión 7, criterio 5)', () => {
     }
     expect((await completar(e.token, 'eval-o3')).status).toBe(403);
     expect((await get(getActividad, e.token, 'reto-s16')).status).toBe(200);
+  });
+});
+
+describe('salir del aula (decisión 18)', () => {
+  it('el estudiante sale, conserva su progreso y puede unirse a otra aula con su código', async () => {
+    const e = await estudianteEn('EXPE26');
+    await completar(e.token, 'lec-mitos');
+    const antes = (await db().collection(COL.aulas).doc('exp').get()).data()!;
+
+    const r = await llamar(postSalir, { token: e.token });
+    expect(r.datos).toMatchObject({ siguientePaso: '/unirse' });
+    const u = (await db().collection(COL.usuarios).doc(e.uid).get()).data()!;
+    expect(u).toMatchObject({ aulaId: null, brazo: null, equipo: null });
+    expect(u.resumen['lec-mitos'].estado).toBe('completada');
+    const despues = (await db().collection(COL.aulas).doc('exp').get()).data()!;
+    expect(despues.inscritos).toBe(antes.inscritos - 1);
+    expect(despues.equipos[e.equipo!]).toBe(antes.equipos[e.equipo!] - 1);
+    const ev = (await db().collection(COL.eventos).where('tipo', '==', 'salir_aula').get()).docs.map((d) => d.data());
+    expect(ev).toEqual([expect.objectContaining({ uid: e.uid, aulaId: 'exp' })]);
+
+    // Sin aula ya no puede volver a salir, y vuelve a «Unirse al aula».
+    expect((await llamar(postSalir, { token: e.token })).datos).toMatchObject({ error: 'paso_pendiente', siguientePaso: '/unirse' });
+    const otra = await llamar(postUnirse, { token: e.token, cuerpo: { codigo: 'CTRL26' } });
+    expect(otra.datos).toMatchObject({ aula: { id: 'ctl', brazo: 'control' }, siguientePaso: '/bienvenida-aula' });
   });
 });
 

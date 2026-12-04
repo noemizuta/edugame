@@ -13,6 +13,7 @@ const MENSAJES: Record<string, string> = {
   ultimo_admin: 'Debe quedar al menos un administrador.',
   usuario_no_encontrado: 'No encontramos a ese usuario.',
   aula_no_encontrada: 'Una de las aulas elegidas no existe.',
+  sin_aula: 'Ya no perteneces a ningún aula.',
   aula_activa: 'Primero desactiva el aula. Solo se puede eliminar un aula inactiva.',
   aula_con_participantes:
     'Esta aula tiene estudiantes. Muévelos a otra aula en «Participantes» antes de eliminarla, para no perder sus datos del estudio.',

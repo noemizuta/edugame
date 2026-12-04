@@ -146,6 +146,13 @@ Pedido por la administradora del estudio.
 - **El admin ve quién es el promotor de cada aula.** `GET /api/admin/aulas` agrega `promotores: [{ uid, codigo, nombre }]` (nombre de la cuenta de Google, de `identidades`). En `/admin` → Aulas, cada aula muestra «Promotor: Nombre (G-XXXXX)», o «Sin promotor asignado».
 - La regla de anonimato (CLAUDE.md, regla 6) protege a los estudiantes; los nombres del personal solo los ve el admin.
 
+## Decisión 18 · El estudiante puede salir de su aula (2026-12-04)
+Pedido por la administradora del estudio: si alguien se unió al aula equivocada, puede corregirlo sin ayuda.
+
+- **Dónde:** en **Perfil**, tarjeta «Tu aula», botón «🚪 Salir de esta aula» (borde rojo). Al tocarlo aparece, en la misma tarjeta, la confirmación «¿Seguro que quieres salir de {aula}?» con lo que pasará (dejas el aula y tu equipo; tu progreso se guarda; para volver necesitas un código) y los botones «Cancelar» y «Sí, salir del aula». No aparece en la vista previa del admin.
+- **Qué pasa:** `POST /api/aulas/salir` (solo estudiantes con aula). Sale del aula y de su equipo (se descuentan `inscritos` y el equipo), queda el evento `salir_aula` y la app lo lleva a «Unirse al aula», donde puede usar otro código. **Su progreso y sus eventos se conservan.**
+- **Mismo cuidado que en la decisión 16:** si se une a un aula del **otro grupo**, lleva su progreso anterior. El evento `salir_aula` permite detectarlo en `eventos.csv`.
+
 ## Observaciones de contenido para el equipo de investigación (sin cambiar)
 - La retroalimentación de `m1-c08` contiene `<em>`. Se muestra con el mismo filtro de HTML que las lecturas.
 - `m1-c10` menciona la «Misión Guardianes en Red», pero en `modulos.json` la misión se llama «Campaña del equipo» (`mision-campana`).

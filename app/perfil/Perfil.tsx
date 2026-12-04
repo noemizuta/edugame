@@ -1,5 +1,7 @@
 'use client';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import type { Paso } from '@/lib/juego';
 import type { DatosYo } from '@/lib/tipos-cliente';
 import { AvisoDerivacion, MarcoParticipante } from '@/components/participante/Marco';
 import { useSesion } from '@/components/Sesion';
@@ -109,6 +111,7 @@ function Contenido({ avatares }: { avatares: string[] }) {
       )}
 
       <AvisoDerivacion texto={datos.derivacion} />
+      {!vistaPrevia() && <SalirDelAula aula={datos.aula.nombre} conEquipo={!!j} />}
       {!vistaPrevia() && (
         <div className="mt-6 text-center">
           <Boton variante="claro" onClick={() => void salir()}>
@@ -117,6 +120,67 @@ function Contenido({ avatares }: { avatares: string[] }) {
         </div>
       )}
     </Contenedor>
+  );
+}
+
+/** Decisión 18: salir del aula para unirse a otra con un código, con confirmación. */
+function SalirDelAula({ aula, conEquipo }: { aula: string; conEquipo: boolean }) {
+  const { actualizar } = useSesion();
+  const router = useRouter();
+  const [confirmar, setConfirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function salirDeAula() {
+    setOcupado(true);
+    setError(null);
+    try {
+      const r = await llamar<{ siguientePaso: Paso }>('/api/aulas/salir', { metodo: 'POST' });
+      actualizar((s) => ({ ...s, siguientePaso: r.siguientePaso, perfil: { ...s.perfil, aula: null, brazo: null, equipo: null } }));
+      router.replace(r.siguientePaso);
+    } catch (e) {
+      setError(errorTexto(e));
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Tarjeta className="mt-4">
+      <h2 className="text-lg font-extrabold">Tu aula</h2>
+      <p className="mt-1 text-sm">
+        Estás en <strong>{aula}</strong>. Si te uniste a un aula que no es la tuya, puedes salir y unirte a la correcta con el código que te
+        dé tu promotor.
+      </p>
+      {!confirmar ? (
+        <Boton variante="claro" className="mt-3 !border-rojo/50 !text-rojo" onClick={() => setConfirmar(true)}>
+          <span aria-hidden="true">🚪 </span>Salir de esta aula
+        </Boton>
+      ) : (
+        <div className="mt-3 rounded-xl border-2 border-rojo/40 bg-red-50 p-3 text-sm text-tinta" role="alertdialog" aria-labelledby="salir-titulo">
+          <p id="salir-titulo" className="font-bold">
+            ¿Seguro que quieres salir de {aula}?
+          </p>
+          <ul className="mt-1 list-disc pl-5">
+            <li>Dejarás de estar en esta aula{conEquipo ? ' y en tu equipo' : ''}.</li>
+            <li>Tu progreso se guarda.</li>
+            <li>Para volver a un aula necesitarás el código que te dé tu promotor.</li>
+          </ul>
+          {error && (
+            <div className="mt-2">
+              <Aviso tono="rojo">{error}</Aviso>
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Boton variante="claro" className="!border-tinta/30 !text-tinta" disabled={ocupado} onClick={() => setConfirmar(false)}>
+              Cancelar
+            </Boton>
+            <Boton variante="rosa" disabled={ocupado} onClick={() => void salirDeAula()}>
+              Sí, salir del aula
+            </Boton>
+          </div>
+        </div>
+      )}
+    </Tarjeta>
   );
 }
 
